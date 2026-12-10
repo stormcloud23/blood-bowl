@@ -65,7 +65,7 @@ function foul({victim='Wardancer',av=null,expensive=false}={}){
 for(const victim of ['Wardancer','Gutter Runner'])test('computer fouls a vulnerable '+victim+' with a cheap player',()=>{
  const {g,p,d,coach}=foul({victim}),before=JSON.stringify(g),action=coach.chooseAction(g);
  assert.equal(action.kind,'foul');assert.equal(action.p,p);assert.equal(action.target,d);assert.ok(action.odds.removal>=.16);assert.equal(JSON.stringify(g),before);
- assert.ok(coach.step(g));assert.ok(coach.step(g));assert.ok(g.events.some(e=>e.startsWith('Foul:')));assert.equal(g.foulUsed[1],true);
+ assert.ok(coach.step(g));assert.ok(coach.step(g));if(g.pending?.kind.startsWith('Foul —'))assert.ok(coach.step(g));assert.ok(g.events.some(e=>e.startsWith('Foul:')));assert.equal(g.foulUsed[1],true);
 });
 test('computer avoids expensive foulers and cheap or heavily armoured victims',()=>{
  const costly=foul({expensive:true});assert.notEqual(costly.coach.chooseAction(costly.g)?.kind,'foul');

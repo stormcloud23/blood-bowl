@@ -1,5 +1,7 @@
 # Passing geometry and selected kickoff/drive corrections
 
+Current rules: [November 2026 FAQ overrides](NOVEMBER-2026-FAQ.md) take precedence over older FFB comparisons below.
+
 This audit follows pinned FFB commit `bf3f89d96b5143a8730910a841e7430791094492`. It replaces the earlier one-square interception approximation and supersedes historical notes describing exactly-one-only fumbles.
 
 ## Interceptions and passing

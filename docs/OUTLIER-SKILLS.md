@@ -1,5 +1,7 @@
 # Ball & Chain, Bloodlust and Bombardier
 
+Current rules: [November 2026 FAQ overrides](NOVEMBER-2026-FAQ.md) take precedence over older FFB comparisons below.
+
 Based on merged main `e08ef6c` (Multiple Block PR #12). The endzone colors and
 checkerboard styling are preserved. All gameplay remains in the standalone
 browser application; no server, Java runtime or external rules request is used.

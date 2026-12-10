@@ -406,7 +406,7 @@ function button(label,fn){const b=document.createElement("button");b.className="
 function planChecks(plan,mover){
  const checks=[];for(let i=0;i<plan.rushes;i++)checks.push("Rush "+Math.min(6,Math.max(2,game.forecastTarget(mover,"Rush",2)))+"+");
  if(plan.jump||plan.dodge)checks.push((plan.jump?"Jump ":"Dodge ")+Math.min(6,Math.max(2,plan.divingTackleTarget??plan.target))+"+"+(plan.divingTackleTarget?" (if Diving Tackle is used)":""));
- if(plan.pickup)checks.push(game.action==="secure"?"Secure the Ball 2+":"Pickup "+Math.min(6,game.forecastTarget({...mover,x:plan.x,y:plan.y},"Pick up",Number.parseInt(game.profile(mover).ag)+game.marking(mover,plan.x,plan.y)))+"+");
+ if(plan.pickup)checks.push(game.action==="secure"?"Secure the Ball "+Math.min(6,game.forecastTarget(mover,"Secure the Ball",2))+"+":"Pickup "+Math.min(6,game.forecastTarget({...mover,x:plan.x,y:plan.y},"Pick up",Number.parseInt(game.profile(mover).ag)+game.marking(mover,plan.x,plan.y)))+"+");
  if(game.match&&game.onTrapdoor({x:plan.x,y:plan.y}))checks.push("Trapdoor 2+");
  return checks;
 }
@@ -613,7 +613,7 @@ function render(){
    game.blockAction.dice.forEach((die,i)=>choices.append(button("Die "+(i+1)+" · "+game.blockFace(die),()=>{if(game.pending!==q)return;game.selectBlockDie(i);destination=null;render();})));
    if(!game.blockAction.poolLocked){
     for(const source of game.rerollSources(actor))choices.append(button(source==="Team"?"Team re-roll":"Re-roll · "+source,()=>{if(game.pending!==q)return;game.rerollBlock(source);render();}));
-    if(!game.blockAction.blitz&&game.has(actor,"Brawler")&&!game.blockAction.brawlerUsed)game.blockAction.dice.forEach((die,i)=>{if(game.blockFace(die)==="Both Down")choices.append(button("Brawler re-roll die "+(i+1),()=>{game.rerollBlock("Brawler",i);render();}));});
+    if(!game.blockAction.blitz&&game.has(actor,"Brawler")&&!actor.brawlerUsed&&!game.blockAction.brawlerUsed)game.blockAction.dice.forEach((die,i)=>{if(game.blockFace(die)==="Both Down")choices.append(button("Brawler re-roll die "+(i+1),()=>{game.rerollBlock("Brawler",i);render();}));});
     if(game.match)for(const indices of game.savageBlockSelections())choices.append(button("Savage Blow re-roll dice "+indices.map(i=>i+1).join(", "),()=>{if(game.pending!==q)return;game.rerollBlock("Savage Blow",indices);render();}));
     if(game.match)for(const source of game.starBlockSources())game.blockAction.dice.forEach((die,i)=>choices.append(button(source+" re-roll die "+(i+1),()=>{if(game.pending!==q)return;game.rerollBlock(source,i);render();})));
     if(game.has(actor,"Pro")&&!actor.proUsed)choices.append(button("Use Pro",()=>{game.rerollBlock("Pro");render();}));

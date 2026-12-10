@@ -72,20 +72,11 @@ from the demonstration selection.
 ## Team rules
 
 - **Team Captain (Human/Orc):** appoint a non-Big Guy in the team manager or
-  exhibition pregame. Pro is granted without changing player value. Setup
-  must field an available captain; suggested formation prioritizes them.
-  A captain on the pitch saves an available team re-roll on a natural six,
-  before Loner. Prone/stunned/distracted captains still count. A captain
-  cannot create a re-roll from an empty pool. Once submitted, an existing
-  captain cannot be replaced and can only be released after a characteristic
-  injury, subject to the manager's normal release limits. A departed captain
-  creates a replacement vacancy; appoint the replacement in the manager before
-  starting the next fixture. Initial appointment is also available before the
-  team's first fixture.
-- **FFB captain timing:** the preservation roll also covers Leader/expiring
-  coaching pools and successful Mascots, following the pinned BB2025
-  RollMechanic. Failed Mascots are spent, and a saved re-roll does not bypass
-  Loner. The active source keeps its normal consumption priority.
+  exhibition pregame. Pro is granted without changing player value. A captain
+  may be benched and does not preserve re-rolls. An existing submitted captain
+  cannot be replaced while still on the roster. Any removal creates a vacancy;
+  after postgame, appoint a replacement when preparing the next fixture.
+
 - **Low Cost Linemen (Ogre/Snotling):** remove the base Lineman hiring fee from
   CTV only. Treasury payments and full TV remain unchanged; advancement value
   still counts. Temporary Lineman Journeymen follow the same CTV rule.

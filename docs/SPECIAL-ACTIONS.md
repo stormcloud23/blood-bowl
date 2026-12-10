@@ -1,5 +1,7 @@
 # Exhibition actions and reaction contexts
 
+Current rules: [November 2026 FAQ overrides](NOVEMBER-2026-FAQ.md) take precedence over older FFB comparisons below.
+
 Built on merged main `7b4880345818d96b4409b24d603445c3ba44cc6f` (PR #5).
 Adds twelve previously deferred skills/traits and completes Chainsaw foul use.
 To keep concurrent work separate, this skill delta is based on the independently

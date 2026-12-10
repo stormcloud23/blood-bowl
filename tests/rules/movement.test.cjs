@@ -71,8 +71,8 @@ test("Quick Pass Give and Go resumes movement but prevents another pass",()=>{
  const g=fixture([2,3],"pass"),a=g.players[0],r=g.players[1];r.x=10;r.y=5;g.players[11].status="reserve";g.players[11].x=null;g.players[11].y=null;
  g.start(a.id,"pass");g.pass(10,5);assert.equal(g.mover,a.id);assert.equal(g.ball.carrier,r.id);assert.equal(g.pass(10,5),false);assert.ok(g.step(8,6));
 });
-test("fumbles bounce at thrower and turn over, including modified rolls of one",()=>{
- for(const [roll,x] of [[1,14],[4,21]]){
+test("fumbles bounce at thrower and turn over, including modified rolls below one",()=>{
+ for(const [roll,x] of [[1,14],[3,21]]){
   const g=fixture([roll,2],"pass"),a=g.players[0];a.role=0;g.start(a.id,"pass");g.pass(x,7);
   assert.equal(g.active,1);assert.deepEqual([g.ball.x,g.ball.y],[8,6]);
  }

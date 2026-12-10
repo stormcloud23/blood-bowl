@@ -146,3 +146,7 @@ executable BB2025 comparison baseline. See [third-party notices](THIRD_PARTY_NOT
 for attribution and licensing.
 
 Teams & leagues separates team creation/development from league creation, membership, standings and fixtures. Play includes **Concede game** beside New game / reset, with a review before ending the match. Concessions apply the BB2025 score, MVP, winnings, SPP and Dedicated Fans rules, including concessions without penalty when fewer than three players can set up. Player-retention rolls are omitted. All post-game choices remain manual.
+
+The [November 2026 rules audit](docs/NOVEMBER-2026-FAQ.md) records the current
+errata and FAQ coverage. These rulings take precedence over the older FFB
+comparison baseline.

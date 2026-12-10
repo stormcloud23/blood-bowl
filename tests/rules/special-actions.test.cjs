@@ -126,9 +126,8 @@ test('Punt does not offer adjacent Diving Catch at its landing',()=>{
 test('a Punt into the crowd forces turnover after its throw-in is resolved',()=>{
  const {g,a,queue}=fixture([3,3,1,1,7],'pickup');grant(a,'Punt');a.x=25;a.y=7;g.ball={x:25,y:7,carrier:a.id};g.start(a.id,'punt');g.punt();g.decide('East');assert.equal(g.active,1);assert.equal(g.pending,null);assert.equal(queue.length,0);
 });
-test('Chomp blocks voluntary movement, throws, forced pushes, Trickster and Hit and Run',()=>{
- const {g,a,p,d}=fixture([3]);grant(a,'Monstrous Mouth');g.specialAttack(a,d,'Chomp');assert.equal(g.isChomped(d),true);g.active=1;d.used=false;grant(d,'Trickster','Hit and Run','Right Stuff');g.start(d.id);assert.equal(g.plan(12,6),null);let pushed;g.pushPlayer(d,{x:12,y:7},ok=>pushed=ok);assert.equal(pushed,false);let reacted=0;g.trickster(a,d,()=>reacted++);g.hitAndRun(d,()=>reacted++);assert.equal(reacted,2);assert.equal(g.pending,null);
-});
+test('Chomp blocks movement and pushes but Trickster removes Chomp',()=>{const {g,a,d}=fixture([3]);grant(a,'Monstrous Mouth');g.specialAttack(a,d,'Chomp');g.active=1;d.used=false;grant(d,'Trickster');g.start(d.id);assert.equal(g.plan(12,6),null);let pushed;g.pushPlayer(d,{x:12,y:7},ok=>pushed=ok);assert.equal(pushed,false);let reacted=0;g.trickster(a,d,()=>reacted++);assert.equal(g.pending.kind,'Trickster');g.pending.resolve(g.pending.options[0]);assert.equal(reacted,1);assert.equal(g.isChomped(d),false);});
+
 test('a Chomp ends permanently when the marker falls, even if it stands again',()=>{
  const {g,a,d,queue}=fixture([3,1,1]);grant(a,'Monstrous Mouth');g.specialAttack(a,d,'Chomp');g.fall(a,{turnover:false});a.status='standing';assert.equal(g.isChomped(d),false);assert.equal(queue.length,0);
 });

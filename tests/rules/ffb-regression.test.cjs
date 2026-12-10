@@ -64,18 +64,12 @@ test('Strong Arm improves throw accuracy and can be disabled',()=>{
 test('Strong Arm never converts a natural one into a successful throw',()=>{
  const {g,a}=thrower([1,2,6]);grant(a,'Strong Arm');g.throwTeamMate(12,7);assert.ok(g.events.some(e=>e.startsWith('Fumbled Throw')));
 });
-test('Bullseye superb throw offers a choice then lands on the target without three scatter dice',()=>{
- const {g,a,p,queue}=thrower([6,4]);grant(a,'Bullseye');g.throwTeamMate(12,7);assert.equal(g.pending.kind,'Bullseye');assert.equal(g.start(g.players[2].id),false);
- choose(g,'Use Bullseye');assert.deepEqual([p.x,p.y],[12,7]);assert.equal(p.status,'standing');assert.equal(queue.length,0);assert.equal(g.events.some(e=>e.startsWith('Thrown player scatter:')),false);
-});
-test('Bullseye can be declined, and subpar throws do not offer it',()=>{
- const first=thrower([6,5,5,5,4]);grant(first.a,'Bullseye');first.g.throwTeamMate(12,7);choose(first.g,'Scatter normally');assert.equal(first.p.x,15);
- const second=thrower([2,5,5,5,6]);grant(second.a,'Bullseye');second.g.throwTeamMate(12,7);assert.equal(second.p.x,15);assert.equal(second.g.pending,null);
-});
-test('Bullseye uses the existing collision sequence rather than bypassing an occupied target',()=>{
- const {g,a,p}=thrower([6,1,2,5,1,2]);grant(a,'Bullseye');const victim=g.players[11];Object.assign(victim,{x:12,y:7,status:'standing'});
- g.throwTeamMate(12,7);choose(g,'Use Bullseye');assert.equal(victim.status,'prone');assert.equal(p.status,'prone');assert.equal(p.x,13);
-});
+test('Bullseye Superb Throw scatters twice and can reroll one scatter',()=>{const {g,a,p,queue}=thrower([6,5,5,5,4]);grant(a,'Bullseye');g.throwTeamMate(12,7);choose(g,'Re-roll scatter');assert.deepEqual([p.x,p.y],[14,7]);assert.equal(p.status,'standing');assert.equal(queue.length,0);});
+
+test('Bullseye Subpar Throw still scatters three times and offers one reroll',()=>{const {g,a,p}=thrower([2,5,5,5,6]);grant(a,'Bullseye');g.throwTeamMate(12,7);for(let i=0;i<3;i++)choose(g,'Keep scatter');assert.equal(p.x,15);assert.equal(g.pending,null);});
+
+test('Bullseye scatter can collide with a player after its second scatter',()=>{const {g,a,p}=thrower([6,5,5,1,2,5,1,2]);grant(a,'Bullseye');const victim=g.players[11];Object.assign(victim,{x:14,y:7,status:'standing'});g.throwTeamMate(12,7);choose(g,'Keep scatter');choose(g,'Keep scatter');assert.equal(victim.status,'prone');assert.equal(p.status,'prone');assert.equal(p.x,15);});
+
 test('Strong Arm and Bullseye require Throw Team-mate when added in the laboratory',()=>{
  const {g}=fixture([],'skills'),p=g.players[0];assert.equal(g.addSkill(p.id,'Strong Arm'),false);assert.equal(g.addSkill(p.id,'Bullseye'),false);
  assert.equal(g.addSkill(p.id,'Throw Team-mate'),true);assert.equal(g.addSkill(p.id,'Strong Arm'),true);assert.equal(g.addSkill(p.id,'Bullseye'),true);

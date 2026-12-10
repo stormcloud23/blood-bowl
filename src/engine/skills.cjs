@@ -78,7 +78,7 @@ class SkillGame extends SkillBase {
     this.bomb={x:p.x,y:p.y,carrier:null};const c=this.bombContext;c.catchTest=p.id;
     const end=fn=>{c.catchTest=null;fn();};this.beforeBombCatch(p,()=>this.test(p,"Catch",this.landingTarget(p,delivery),()=>end(()=>this.rethrowBomb(p)),()=>end(()=>this.explodeBomb(p.x,p.y))),{x,y});return;
    }
-   if(!this.at(x,y)&&mayBounce){const pos=this.bombScatter(x,y,"Bomb bounce");this.landBomb(pos.x,pos.y,{kind:"bomb"},false);}else this.explodeBomb(x,y);
+   this.explodeBomb(x,y);
   };
   if(delivery.kind==="pass")this.chooseLandingCatcher(x,y,delivery,catchWith);else catchWith(this.at(x,y));
  }
@@ -389,12 +389,14 @@ class SkillGame extends SkillBase {
     }
     scatterFlight(pos,skipScatter);
    };
-   const scatterFlight=(pos,skipScatter)=>{
-    if(!skipScatter)for(let i=0;i<3;i++){const from=pos;pos=drift(pos,"Thrown player scatter");if(!this.inside(pos.x,pos.y)){crowd(from,pos);return;}}
-    land(pos,!superb);
+   const bullseye=this.skill(a,"Bullseye");let scatterRerolled=false;
+   const scatterFlight=(pos)=>{
+    const next=(from,left)=>{if(!left){land(from,!superb);return;}
+     const n=this.roll("Thrown player scatter",8),apply=value=>{const [dx,dy]=dirs[value-1],to={x:from.x+dx,y:from.y+dy};if(!this.inside(to.x,to.y)){crowd(from,to);return;}next(to,left-1);};
+     if(bullseye&&!scatterRerolled)this.skillChoice("Bullseye — scatter "+n,a.team,["Keep scatter","Re-roll scatter"],choice=>{if(choice==="Re-roll scatter"){scatterRerolled=true;apply(this.roll("Bullseye scatter re-roll",8));}else apply(n);});else apply(n);
+    };next(pos,superb&&bullseye?2:3);
    };
-   if(superb&&this.skill(a,"Bullseye"))this.pending={type:"custom",kind:"Bullseye",options:["Use Bullseye","Scatter normally"],resolve:choice=>{this.pending=null;if(choice==="Use Bullseye")this.note("Bullseye: land in the target square without scatter.");flight(choice==="Use Bullseye");}};
-   else flight(false);
+   flight(false);
   };
   const accuracy=()=>{
    const n=this.roll("Throw Team-mate accuracy #"+a.number);if(!Number.isFinite(parseInt(this.profile(a).pa))){resolve(n);return;}
@@ -406,7 +408,7 @@ class SkillGame extends SkillBase {
   if(this.has(a,"Always Hungry"))this.test(a,"Always Hungry",2,accuracy,()=>{
    this.test(a,"Squirm free",2,fumble,()=>{
     this.note("Always Hungry: #"+p.number+" is eaten and permanently removed.");p.eaten=true;p.status="eaten";p.x=null;p.y=null;
-    if(carrying){this.ball={...origin,carrier:null};this.bounce(origin.x,origin.y,()=>end(true));}else end(true);
+    if(carrying){this.ball={...origin,carrier:null};this.bounce(origin.x,origin.y,()=>end(true));}else end(false);
    });
   });else accuracy();return true;
  }
@@ -432,13 +434,14 @@ class SkillGame extends SkillBase {
   this.skillChoice(kind,p.team,options,choice=>{if(choice===skill){this.use(p,kind+" "+skill);done(this.roll(kind+" re-roll ("+skill+")",sides));}else if(labels.includes(choice))done(this.useRerollSource(p,sources[labels.indexOf(choice)])?this.roll(kind+" re-roll",sides):n);else if(choice==="Pro")this.attemptPro(p,()=>done(this.roll(kind+" re-roll",sides)),()=>done(n));else done(n);});
  }
  profile(p){const base=super.profile(p),skills=[...new Set([...base.skills,...(p.extraSkills||[])])].filter(s=>!(p.disabledSkills||[]).includes(s));return {...base,st:+(p.blockST??base.st)+(p.hornsBonus||0),skills};}
+ declarationSkill(p,name){return !!p&&this.has(p,name)&&(p.status==="standing"||p.status==="prone"&&["Hypnotic Gaze","Punt"].includes(name));}
  skill(p,name){return !!p&&Number.isInteger(p.team)&&Number.isInteger(p.role)&&this.has(p,name)&&(p.status==="standing"&&!p.distracted||["Jump Up"].includes(name));}
  has(p,name){const b=this.blockAction;if(b&&p.id===b.target.id&&b.blitz&&["Fend","Stand Firm","Wrestle"].includes(name)&&super.has(b.attacker,"Juggernaut"))return false;return super.has(p,name);}
  parameter(p,name){return this.profile(p).skills.find(s=>s.startsWith(name+" ("));}
  keywords(p){return this.profile(p).traits.split(",").map(s=>s.trim().toLowerCase());}
  toggleSkill(id,name){const p=this.players.find(q=>q.id===id),entry=SKILL_CATALOG.find(s=>s.name===name||name.startsWith(s.name.split(" (")[0]+" ("));if(!p||!entry||entry.mandatory||this.pending)return false;p.disabledSkills||=[];p.disabledSkills=p.disabledSkills.includes(name)?p.disabledSkills.filter(s=>s!==name):p.disabledSkills.concat(name);return true;}
  addSkill(id,name){const p=this.players.find(q=>q.id===id),entry=SKILL_CATALOG.find(s=>s.name===name||s.name.includes("(X")&&name.startsWith(s.name.split(" (")[0]+" ("));if(!this.lab||!p||!entry||entry.status==="Deferred"||name.includes("(X"))return false;
-  const conflicts={Frenzy:["Grab","Hit and Run"],"Hit and Run":["Frenzy"],Grab:["Frenzy"],Leap:["Pogo"],Pogo:["Leap"]},owned=[...super.profile(p).skills,...(p.extraSkills||[])];const chainConflicts=["Diving Tackle","Defensive","Frenzy","Grab","Hit and Run","Leap","Multiple Block","On the Ball","Shadowing","Steady Footing"];if(name==="Ball & Chain"&&chainConflicts.some(s=>owned.includes(s))||owned.includes("Ball & Chain")&&chainConflicts.includes(name))return false;if(name==="Violent Innovator"&&!SPECIAL_ACTION_TRAITS.some(s=>owned.includes(s)))return false;if((conflicts[name]||[]).some(s=>owned.includes(s))||["Bullseye","Strong Arm"].includes(name)&&!owned.includes("Throw Team-mate")||name==="Lethal Flight"&&!owned.includes("Right Stuff")||name==="Saboteur"&&!owned.includes("Secret Weapon"))return false;p.extraSkills=[...new Set([...(p.extraSkills||[]),name])];return true;}
+  const conflicts={Frenzy:["Grab","Hit and Run"],"Hit and Run":["Frenzy"],Grab:["Frenzy"],Leap:["Pogo"],Pogo:["Leap"]},owned=[...super.profile(p).skills,...(p.extraSkills||[])];const chainConflicts=["Diving Tackle","Defensive","Frenzy","Grab","Hit and Run","Leap","Multiple Block","On the Ball","Shadowing","Steady Footing"];if(name==="Ball & Chain"&&chainConflicts.some(s=>owned.includes(s))||owned.includes("Ball & Chain")&&chainConflicts.includes(name))return false;if(name==="Violent Innovator"&&!SPECIAL_ACTION_TRAITS.some(s=>owned.includes(s)))return false;if((conflicts[name]||[]).some(s=>owned.includes(s))||["Bullseye","Strong Arm"].includes(name)&&!owned.some(s=>["Throw Team-mate","Kick Team-mate"].includes(s))||name==="Lethal Flight"&&!owned.includes("Right Stuff")||name==="Saboteur"&&!owned.includes("Secret Weapon"))return false;p.extraSkills=[...new Set([...(p.extraSkills||[]),name])];return true;}
  used(p,name){return p.skillUses?.[name]===this.skillTurn;}
  use(p,name){p.skillUses||={};p.skillUses[name]=this.skillTurn;this.note("#"+p.number+" uses "+name+".");}
  resetSkillTurn(){this.skillTurn++;this.bombUsed||=[false,false];this.bombUsed[this.active]=false;for(const p of this.players)if(p.team===this.active){p.bloodlust=false;p.bloodlustChecked=false;}this.shadowingCounts={};this.throwUsed||=[false,false];this.throwUsed[this.active]=false;this.kickUsed||=[false,false];this.kickUsed[this.active]=false;this.puntUsed||=[false,false];this.puntUsed[this.active]=false;this.throwMate=null;}
@@ -487,13 +490,13 @@ class SkillGame extends SkillBase {
   this.refreshChomps();
   if(action==="special:Punt")action="punt";if(action==="special:Throw Bomb")action="bomb";
   const p=this.players.find(q=>q.id===id);if(!this.canStart(p))return false;if(this.has(p,"Ball & Chain")&&(action!=="move"||p.status!=="standing"))return false;if(action==="secure"&&!this.canSecure(p)||["pass","handoff"].includes(action)&&!this.canBallAction(p,action)||action==="bomb"&&!this.canBomb(p)||action==="foul"&&!this.canFoul(p)||action==="throw-team-mate"&&!this.canThrowTeamMate(p)||action==="kick-team-mate"&&!this.canKickTeamMate(p)||action==="punt"&&!this.canPunt(p)||p.rooted&&["move","blitz"].includes(action))return false;
-  if(action.startsWith("special:")){const name=action.slice(8);if(!this.skill(p,name==="Chomp"?"Monstrous Mouth":name)&&!(p.status==="prone"&&name==="Hypnotic Gaze"&&this.has(p,name)))return false;}
+  if(action.startsWith("special:")){const name=action.slice(8);if(!this.declarationSkill(p,name==="Chomp"?"Monstrous Mouth":name))return false;}
   if(this.squigActivation(p,()=>this.start(id,action)))return true;if(action==="bomb"){if(!this.canBomb(p))return false;this.bombUsed||=[false,false];this.bombUsed[p.team]=true;}p.bloodlustChecked=false;p.bloodlust=false;if(action==="foul"&&!this.canFoul(p))return false;
   if(action==="throw-team-mate"){if(!this.canThrowTeamMate(p))return false;this.throwUsed||=[false,false];this.throwUsed[p.team]=true;this.throwMate=null;this.note("#"+p.number+" declares Throw Team-mate.");}
   if(action==="kick-team-mate"){if(!this.canKickTeamMate(p))return false;this.kickUsed||=[false,false];this.kickUsed[p.team]=true;this.throwMate=null;this.note("#"+p.number+" declares Kick Team-mate.");}
   if(action==="punt"){if(!this.canPunt(p))return false;this.puntUsed||=[false,false];this.puntUsed[p.team]=true;}
   if(p.rooted&&["move","blitz"].includes(action))return false;
-  if(action.startsWith("special:")){const name=action.slice(8);if(!this.skill(p,name==="Chomp"?"Monstrous Mouth":name)&&!(p.status==="prone"&&name==="Hypnotic Gaze"&&this.has(p,name)))return false;}
+  if(action.startsWith("special:")){const name=action.slice(8);if(!this.declarationSkill(p,name==="Chomp"?"Monstrous Mouth":name))return false;}
   if(action==="foul"&&!this.has(p,"Sneakiest of the Lot"))this.foulUsed[this.active]=true;p.specialDone=false;
   p.gouged=false;this.preactivation={p,action};return super.start(id,action);
  }
@@ -517,7 +520,7 @@ class SkillGame extends SkillBase {
   if(kind==="Stand up"&&this.has(p,"Timmm-ber!"))target-=this.players.filter(q=>q.team===p.team&&q.id!==p.id&&this.onPitch(q)&&q.status==="standing"&&!q.distracted&&this.distance(q,p)===1&&!this.marking(q)).length;
   return target;
  }
- forecastTarget(p,kind,target){if(this.weather==="Blizzard"&&kind==="Rush"||this.weather==="Pouring Rain"&&["Pick up","Catch","Intercept"].includes(kind))target++;return this.checkTarget(p,kind,target);}
+ forecastTarget(p,kind,target){if(this.weather==="Blizzard"&&kind==="Rush"||this.weather==="Pouring Rain"&&["Pick up","Secure the Ball","Catch","Intercept"].includes(kind))target++;return this.checkTarget(p,kind,target);}
  test(p,kind,target,yes,no){
   if(["Catch","Pick up","Secure the Ball","Intercept"].includes(kind)&&(this.has(p,"No Ball")||this.has(p,"Ball & Chain"))){no(1);return;}
   this.resolveSkillTest(p,kind,this.checkTarget(p,kind,target),yes,no);
@@ -563,7 +566,7 @@ class SkillGame extends SkillBase {
  syncLeader(){for(const t of [0,1])if(!this.leaderOnPitch(t))this.leaderPool[t]=false;}
  rerollsAvailable(team){return this.rerolls[team]+(this.leaderPool[team]&&this.leaderOnPitch(team)?1:0);}
  spendLeader(team){if(!this.driveBonus?.[team]&&this.leaderPool[team]&&this.leaderOnPitch(team)){this.leaderPool[team]=false;this.rerolls[team]++;this.note("Leader re-roll used.");}}
- teamRerollAllowed(p){return !(this.dumpContext&&!this.moveContext||this.moveContext&&(!this.dumpContext||this.moveContext.ownHalf!==null))&&p.team===this.active&&(!this.match||this.phase==="play");}
+ teamRerollAllowed(p){return !(this.dumpContext&&!this.moveContext||this.moveContext&&(!this.dumpContext||this.moveContext.ownHalf!==null))&&p.team===this.active&&(!this.match||["play","charge"].includes(this.phase));}
  canTeamReroll(p){return this.teamRerollAllowed(p)&&this.rerollsAvailable(p.team)>0;}
  useTeamReroll(p){if(!this.canTeamReroll(p))return false;this.spendLeader(p.team);return super.useTeamReroll(p);}
  disturbance(p){return this.players.filter(q=>q.team!==p.team&&this.onPitch(q)&&this.has(q,"Disturbing Presence")&&this.distance(q,p)<=3).length;}
@@ -599,7 +602,7 @@ class SkillGame extends SkillBase {
   return super.step(x,y);
  }
  beforeMovement(p,plan,origin){
-  if(p.dropOnExit&&this.skill(p,"Fumblerooski")&&!this.has(p,"My Ball")&&this.ball.carrier===p.id){plan.fumblerooskiDropped=true;this.ball={x:origin.x,y:origin.y,carrier:null};p.dropOnExit=false;this.note("Fumblerooski: ball left on the ground without turnover.");}
+  if(p.dropOnExit&&this.skill(p,"Fumblerooski")&&!this.has(p,"My Ball")&&this.ball.carrier===p.id){p.fumblerooskiStall=this.stallCandidate===p.id;plan.fumblerooskiDropped=true;this.ball={x:origin.x,y:origin.y,carrier:null};p.dropOnExit=false;this.note("Fumblerooski: ball left on the ground without turnover.");}
  }
  beforeDepartureTests(p,plan,origin,proceed){
   const holders=(plan.dodge||plan.jump)?this.departureMarkers(p).filter(q=>this.skill(q,"Tentacles")):[];
@@ -622,7 +625,7 @@ class SkillGame extends SkillBase {
   const arms=failure&&["Dodge","Jump"].includes(failure.kind)?markers.filter(q=>this.skill(q,"Arm Bar")):[];
   const shadow=armBarBy=>{
    const context={armBarBy};
-   const candidates=plan.dodge&&!plan.divingTackler&&!this.at(origin.x,origin.y)?markers.filter(q=>this.skill(q,"Shadowing")&&!q.rooted&&(this.shadowingCounts?.[q.id]||0)<Number(this.profile(q).ma)):[];
+   const candidates=!failure&&plan.dodge&&!plan.divingTackler&&!this.at(origin.x,origin.y)?markers.filter(q=>this.skill(q,"Shadowing")&&!q.rooted&&(this.shadowingCounts?.[q.id]||0)<Number(this.profile(q).ma)):[];
    if(!candidates.length){done(context);return;}
    this.interrupt("Shadowing",finish=>this.reactionChoice("Shadowing",1-p.team,candidates,q=>{
     if(q){this.shadowingCounts||={};this.shadowingCounts[q.id]=(this.shadowingCounts[q.id]||0)+1;
@@ -656,7 +659,7 @@ class SkillGame extends SkillBase {
  assists(a,d){
   if(this.has(a,"Ball & Chain")||this.has(d,"Ball & Chain"))return {offensive:0,defensive:0};
   const guard=p=>this.skill(p,"Guard")&&!this.players.some(q=>q.team!==p.team&&q.team!==this.active&&this.onPitch(q)&&this.skill(q,"Defensive")&&this.distance(p,q)===1);
-  const eligible=(p,target,excluded)=>p.id!==a.id&&p.id!==d.id&&!this.multipleContext?.targets.includes(p)&&this.onPitch(p)&&p.status==="standing"&&!p.distracted&&!p.gouged&&this.distance(p,target)===1&&(this.markedByExcept(p,[excluded.id])===0||guard(p));
+  const eligible=(p,target,excluded)=>p.id!==a.id&&p.id!==d.id&&this.onPitch(p)&&p.status==="standing"&&!p.distracted&&!p.gouged&&this.distance(p,target)===1&&(this.markedByExcept(p,[excluded.id])===0||guard(p));
   return {offensive:this.players.filter(p=>p.team===a.team&&eligible(p,d,d)).length,defensive:this.players.filter(p=>p.team===d.team&&eligible(p,a,a)).length};
  }
  afterDauntless(p,target,done){p.blockST=+this.profile(target).st;done();}
@@ -676,14 +679,14 @@ class SkillGame extends SkillBase {
  resolvePush(knock){const b=this.blockAction;b.pushResolved=true;if(b.target.rooted||this.isChomped(b.target)){if(knock)this.fall(b.target,{turnover:false,mightyBlowBy:b.attacker,after:()=>this.finishBlock()});else this.finishBlock();return;}super.resolvePush(knock);this.guardMultipleDecision();}
  pushSquares(a,d,grab=false){
   const allowed=squares=>this.multipleContext?squares.filter(pos=>!this.multipleContext.targetSquares.some(s=>s.x===pos.x&&s.y===pos.y)):squares;
-  const b=this.blockAction;if(this.skill(d,"Sidestep")&&!(b&&d.team!==b.attacker.team&&this.skill(b.attacker,"Grab"))){const open=[];for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if((dx||dy)&&this.inside(d.x+dx,d.y+dy)&&!this.at(d.x+dx,d.y+dy))open.push({x:d.x+dx,y:d.y+dy});const valid=allowed(open);if(valid.length)return valid;}
+  const b=this.blockAction;if(this.skill(d,"Sidestep")&&!(b&&d.id===b.target.id&&d.team!==b.attacker.team&&this.skill(b.attacker,"Grab"))){const open=[];for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if((dx||dy)&&this.inside(d.x+dx,d.y+dy)&&!this.at(d.x+dx,d.y+dy))open.push({x:d.x+dx,y:d.y+dy});const valid=allowed(open);if(valid.length)return valid;}
   if(!this.multipleContext)return super.pushSquares(a,d,grab);
   // Exclude reserved squares before choosing free squares over chain pushes.
   if(grab){const open=allowed(this.adjacentEmpty(d));if(open.length)return open;}
   const dx=Math.sign(d.x-a.x),dy=Math.sign(d.y-a.y),coords=!dy?[-1,0,1].map(y=>({x:d.x+dx,y:d.y+y})):!dx?[-1,0,1].map(x=>({x:d.x+x,y:d.y+dy})):[{x:d.x+dx,y:d.y+dy},{x:d.x+dx,y:d.y},{x:d.x,y:d.y+dy}];
   const valid=allowed(coords),open=valid.filter(pos=>this.inside(pos.x,pos.y)&&!this.at(pos.x,pos.y));return open.length?open:valid;
  }
- pushPlayer(p,pos,done,depth=0){if(p.rooted||this.isChomped(p)){done(false);return;}super.pushPlayer(p,pos,done,depth);}
+ pushPlayer(p,pos,done,depth=0){if(p.rooted||this.isChomped(p)&&!(this.has(p,"Ball & Chain")&&this.mover===p.id)){done(false);return;}super.pushPlayer(p,pos,done,depth);}
  placePushed(p,pos,done){const b=this.blockAction;if(b&&p.id===b.target.id&&this.skill(b.attacker,"Eye Gouge"))p.gouged=true;super.placePushed(p,pos,ok=>{this.refreshChomps();done(ok);});}
  afterPush(origin,knock,pushed){const b=this.blockAction;
   if(this.chainContext){
@@ -750,7 +753,7 @@ class SkillGame extends SkillBase {
   }
   if(choice.includes("Wrestle")){b.attacker.rooted=false;b.target.rooted=false;}super.resolveBothDownChoice(choice);
  }
- specialActions(p){if(!p)return [];const result=[];if(this.has(p,"Ball & Chain"))return result;if(this.canBomb(p))result.push("Throw Bomb");if(this.canMultipleBlock(p))result.push("Multiple Block");if(this.skill(p,"Monstrous Mouth")&&(this.canStart(p)||this.action==="blitz"&&this.canBlitzBlock()))result.push("Chomp");if(this.canPunt(p))result.push("Punt");if(this.canStart(p)&&this.canFoul(p))result.push("Foul");for(const name of ["Stab","Projectile Vomit","Hypnotic Gaze","Breathe Fire","Chainsaw"])if(this.has(p,name)&&(p.status==="standing"||name==="Hypnotic Gaze")&&(this.canStart(p)||this.action==="blitz"&&this.canBlitzBlock()))result.push(name);return result;}
+ specialActions(p){if(!p)return [];const result=[];if(this.has(p,"Ball & Chain"))return result;if(this.canBomb(p))result.push("Throw Bomb");if(this.canMultipleBlock(p))result.push("Multiple Block");if((this.canStart(p)?this.declarationSkill(p,"Monstrous Mouth"):this.skill(p,"Monstrous Mouth"))&&(this.canStart(p)||this.action==="blitz"&&this.canBlitzBlock()))result.push("Chomp");if(this.canPunt(p))result.push("Punt");if(this.canStart(p)&&this.canFoul(p))result.push("Foul");for(const name of ["Stab","Projectile Vomit","Hypnotic Gaze","Breathe Fire","Chainsaw"])if(this.has(p,name)&&(p.status==="standing"||name==="Hypnotic Gaze")&&(this.canStart(p)||this.action==="blitz"&&this.canBlitzBlock()))result.push(name);return result;}
  specialTargets(){const p=this.players.find(q=>q.id===this.mover);if(!p||this.pending||p.specialDone)return [];if(this.action!=="foul"&&!this.action?.startsWith("special:"))return [];return this.players.filter(q=>q.team!==p.team&&this.onPitch(q)&&this.distance(p,q)===1&&(this.action==="foul"?["prone","stunned"].includes(q.status):q.status==="standing"));}
  performSpecial(targetId,blitzName=null){
   const p=this.players.find(q=>q.id===this.mover),target=this.players.find(q=>q.id===targetId);if(!p||!target)return false;
@@ -844,13 +847,13 @@ class SkillGame extends SkillBase {
   if(optionalPickup)this.skillChoice("Trickster pickup",p.team,["Pick up","Leave to bounce"],choice=>{if(choice==="Pick up")pick();else this.bounce(p.x,p.y,done);});else pick();
  }
  trickster(a,d,done){
-  if(!this.skill(d,"Trickster")||d.rooted||this.isChomped(d)){done();return;}
+  if(!this.skill(d,"Trickster")||d.rooted){done();return;}
   const squares=this.adjacentEmpty(a);if(!squares.length){done();return;}
   const options=squares.map(pos=>"Relocate to "+(pos.x+1)+", "+(pos.y+1)).concat("Stay");
   this.pitchChoice("Trickster",d.team,squares,options,choice=>{
    const pos=squares[options.indexOf(choice)];if(!pos){done();return;}
    this.scoreDeferrals=(this.scoreDeferrals||0)+1;
-   this.reactionMove(d,pos,()=>{this.scoreDeferrals--;done();},{optionalPickup:true});
+   d.chompers=[];this.reactionMove(d,pos,()=>{this.scoreDeferrals--;done();},{optionalPickup:true});
   },d);
  }
  hitAndRun(p,done){
@@ -868,18 +871,20 @@ class SkillGame extends SkillBase {
    const c=this.roll("Injury"),d=this.roll("Injury");if(onDice)onDice("Injury",c,d);const finish=()=>{this.syncLeader?.();if(carrying&&p.team===this.active)this.endTurn(true);else done();};this.injuryResult(p,c+d+injuryBonus+(pair&&!pairArmour?1:0),()=>this.releaseProneBall(p,{x,y},finish),{source,plague});
   });
  }
- foul(p,target,{chainsaw=false,chosen=false,after=null}={}){
+ foul(p,target,{chainsaw=false,chosen=false,after=null,offensiveAssists=null}={}){
   if(this.has(p,"Chainsaw")&&!chosen){
    this.skillChoice("Chainsaw foul",p.team,["Use Chainsaw","Foul normally"],choice=>{
-    if(choice==="Foul normally"){this.foul(p,target,{chosen:true,after});return;}
-    this.test(p,"Chainsaw kick-back",2,()=>this.foul(p,target,{chainsaw:true,chosen:true,after}),()=>{
+    if(choice==="Foul normally"){this.foul(p,target,{chosen:true,after,offensiveAssists});return;}
+    this.test(p,"Chainsaw kick-back",2,()=>this.foul(p,target,{chainsaw:true,chosen:true,after,offensiveAssists}),()=>{
      const cleanup=()=>{this.mover=null;this.action=null;};
      this.fall(p,{turnover:false,skipPrevention:true,skipPlacement:!after,injurySource:{playerId:p.id,cause:"Chainsaw"},after:()=>{if(after)after(true);else{cleanup();this.endTurn(true);}}});
     });
    });return;
   }
   const helpers=(team,victim,excluded,offensive)=>this.players.filter(q=>q.team===team&&q.id!==p.id&&q.id!==target.id&&this.onPitch(q)&&q.status==="standing"&&!q.distracted&&!q.gouged&&this.distance(q,victim)===1&&(this.markedByExcept(q,[excluded.id])===0||offensive&&this.skill(q,"Put the Boot In")&&!this.players.some(r=>r.team!==q.team&&r.team!==this.active&&this.skill(r,"Defensive")&&this.onPitch(r)&&this.distance(r,q)===1))).length;
-  const offense=helpers(p.team,target,target,true),defense=helpers(target.team,p,p,false),modifier=this.has(target,"Iron Hard Skin")?0:offense-defense+(chainsaw?3:0);
+  const available=helpers(p.team,target,target,true);
+  if(offensiveAssists===null&&available){this.skillChoice("Foul — choose offensive assists before rolling",p.team,Array.from({length:available+1},(_,i)=>"Use "+i+" offensive assist(s)"),choice=>this.foul(p,target,{chainsaw,chosen:true,after,offensiveAssists:Number(choice.split(" ")[1])}));return;}
+  const offense=offensiveAssists??available,defense=helpers(target.team,p,p,false),modifier=this.has(target,"Iron Hard Skin")?0:offense-defense+(chainsaw?3:0);
   this.note("Foul: "+offense+" offensive and "+defense+" defensive assist(s).");let sent=false;
   const finishNormal=()=>{if(after){after(false);return;}if(this.skill(p,"Quick Foul")){this.note("Quick Foul: remaining movement is available.");}else if(p.bloodlust)this.feed(p,()=>{this.mover=null;this.action=null;});else{this.mover=null;this.action=null;this.afterActivation?.(p);}},finish=()=>{if(!sent&&(this.biasedRefs?.[1-p.team]||0)>0){const n=this.roll("Biased Referee spots foul on 5+");sent=n>=5;this.note("Biased Referee "+(sent?"spots":"does not spot")+" the foul.");}if(sent)this.sendOff(p,turnover=>after?after(turnover):turnover?this.endTurn(true):finishNormal());else finishNormal();},rollArmour=(rerolled=false)=>{
    const a=this.roll("Foul Armour"),b=this.roll("Foul Armour"),raw=a+b,dirty=this.skill(p,"Dirty Player"),skin=this.has(target,"Iron Hard Skin");

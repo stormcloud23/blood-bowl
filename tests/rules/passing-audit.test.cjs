@@ -19,8 +19,8 @@ test('every pass-range chart cell agrees with the pinned BB2025 table',()=>{
  const g=Object.create(MovementGame.prototype);for(let y=0;y<14;y++)for(let x=0;x<14;x++)assert.equal(g.passRange({x:0,y:0},{x,y})?.band??null,oracle.passingChart[y][x],x+','+y);
 });
 
-test('shared pass classification agrees with 1764 outcomes from pinned Java PassMechanic',()=>{
- const g=Object.create(MovementGame.prototype);for(const [pa,roll,modifier,safe,result] of oracle.passingResults)assert.equal(g.classifyPass(pa,roll,modifier,!!safe),result,JSON.stringify({pa,roll,modifier,safe}));assert.equal(oracle.passingResults.length,1764);
+test('pass classification agrees with the Java oracle except November modified-one errata',()=>{
+ const g=Object.create(MovementGame.prototype);for(const [pa,roll,modifier,safe,result] of oracle.passingResults)assert.equal(g.classifyPass(pa,roll,modifier,!!safe),result==="FUMBLE"&&pa>0&&roll!==1&&roll-modifier===1?"INACCURATE":result,JSON.stringify({pa,roll,modifier,safe}));assert.equal(oracle.passingResults.length,1764);
 });
 
 test('PA one succeeds on a modified one when the natural die is not one',()=>{

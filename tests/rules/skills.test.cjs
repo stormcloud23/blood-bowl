@@ -31,8 +31,8 @@ test("Subpar Throw applies a landing penalty without itself causing turnover",()
 test("natural one fumbles from thrower, with a penalized landing",()=>{
  const {g,p}=throwing([1,2,4]);g.throwTeamMate(12,7);assert.equal(p.x,10);assert.equal(p.y,6);assert.equal(p.status,"standing");assert.equal(g.active,0);
 });
-test("modified one and zero fumble under pinned FFB; natural six is Superb",()=>{
- const {g,a,p}=throwing([2,2,5]);Object.assign(g.players[11],{x:11,y:7});g.throwTeamMate(12,7);assert.equal(p.y,6);assert.ok(g.events.some(e=>e.startsWith("Fumbled Throw")));
+test("modified zero and below fumble under November errata; natural six is Superb",()=>{
+ const {g,a,p}=throwing([2,2,5]);Object.assign(g.players[11],{x:11,y:7});g.throwTeamMate(14,7);assert.equal(p.y,6);assert.ok(g.events.some(e=>e.startsWith("Fumbled Throw")));
  const b=throwing([2,2,5]);Object.assign(b.g.players[11],{x:11,y:7});b.g.throwTeamMate(14,7);assert.ok(b.g.events.some(e=>e.startsWith("Fumbled Throw")));
  const c=throwing([6,5,5,5,6]);c.g.throwTeamMate(16,7);assert.ok(c.g.events.includes("Superb Throw."));
 });
@@ -59,8 +59,8 @@ test("Always Hungry success continues accuracy; squirming free fumbles",()=>{
  const a=throwing([2,6,5,5,5,3],{hungry:true});a.g.throwTeamMate(12,7);assert.equal(a.p.x,15);
  const b=throwing([1,2,2,4],{hungry:true});b.g.throwTeamMate(12,7);assert.equal(b.p.x,10);assert.equal(b.p.y,6);assert.equal(b.g.active,0);
 });
-test("eaten team-mate is removed without armour or Regeneration and always turns over",()=>{
- const {g,p}=throwing([1,1],{hungry:true});grant(p,"Regeneration");g.throwTeamMate(12,7);assert.equal(p.eaten,true);assert.equal(p.status,"eaten");assert.equal(g.active,1);
+test("eaten team-mate is removed without armour or Regeneration and turns over only with the ball",()=>{
+ const {g,p}=throwing([1,1],{hungry:true});grant(p,"Regeneration");g.throwTeamMate(12,7);assert.equal(p.eaten,true);assert.equal(p.status,"eaten");assert.equal(g.active,0);
  const b=throwing([1,1,2],{hungry:true,carry:true});b.g.throwTeamMate(12,7);assert.equal(b.g.ball.carrier,null);assert.equal(b.g.ball.x,9);assert.equal(b.g.ball.y,6);assert.equal(b.g.active,1);
 });
 test("eaten players stay excluded from later exhibition setups",()=>{
@@ -102,7 +102,7 @@ test("Timmm-ber improves low-MA standing roll and natural one still fails",()=>{
  const g=fixture([3]),p=g.players[0],helper=g.players[1];g.teams=structuredClone(teams);g.teams[0].positions[0].ma=2;grant(p,"Timmm-ber!");p.status="prone";g.players[11].x=20;g.start(p.id);assert.equal(p.status,"standing");assert.equal(p.spent,2);
 });
 test("Put the Boot In permits marked offensive Foul assists while Guard does not",()=>{
- const g=fixture([6,4,1,2],"dodge"),a=g.players[0],d=g.players[11],helper=g.players[1],mark=g.players[12];Object.assign(helper,{x:10,y:6});Object.assign(mark,{x:9,y:5,status:"standing"});d.status="prone";grant(helper,"Put the Boot In");g.start(a.id,"foul");g.performSpecial(d.id);assert.ok(g.events.some(s=>s==="Foul: 1 offensive and 0 defensive assist(s)."));
+ const g=fixture([6,4,1,2],"dodge"),a=g.players[0],d=g.players[11],helper=g.players[1],mark=g.players[12];Object.assign(helper,{x:10,y:6});Object.assign(mark,{x:9,y:5,status:"standing"});d.status="prone";grant(helper,"Put the Boot In");g.start(a.id,"foul");g.performSpecial(d.id);choose(g,"Use 1 offensive assist(s)");assert.ok(g.events.some(s=>s==="Foul: 1 offensive and 0 defensive assist(s)."));
 });
 test("Sure Hands prevents Strip Ball from dropping possession",()=>{
  const g=fixture([3,3],"block"),a=g.players[15],d=g.players[5];grant(a,"Strip Ball");grant(d,"Sure Hands");d.disabledSkills=["Stand Firm"];g.ball.carrier=d.id;g.block(a.id,d.id);g.selectBlockDie(0);g.pending.resolve({x:12,y:7});choose(g,"Stay");assert.equal(g.ball.carrier,d.id);

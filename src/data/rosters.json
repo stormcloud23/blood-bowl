@@ -449,7 +449,7 @@
         ],
         "primary": "D S",
         "secondary": "G",
-        "cost": 170000
+        "cost": 120000
       }
     ],
     "lineup": [
@@ -1061,11 +1061,12 @@
         "skills": [
           "Catch",
           "Dauntless",
-          "Nerves of Steel"
+          "Nerves of Steel",
+          "Hit and Run"
         ],
         "primary": "A G",
         "secondary": "S",
-        "cost": 85000
+        "cost": 90000
       },
       {
         "id": "bretonnian-knight-thrower",
@@ -1092,7 +1093,7 @@
         "traits": "Blitzer, Human",
         "max": 2,
         "ma": 7,
-        "st": 3,
+        "st": 4,
         "ag": "3+",
         "pa": "4+",
         "av": "10+",
@@ -1103,7 +1104,7 @@
         ],
         "primary": "G S",
         "secondary": "A",
-        "cost": 95000
+        "cost": 100000
       }
     ],
     "lineup": [
@@ -3208,8 +3209,8 @@
           "Thick Skull",
           "Unsteady"
         ],
-        "primary": "G S",
-        "secondary": "A D",
+        "primary": "S",
+        "secondary": "A D G",
         "cost": 95000
       },
       {

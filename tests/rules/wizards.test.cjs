@@ -39,7 +39,7 @@ test('Fireball affects prone and stunned players and clips the pitch edge',()=>{
  const {g,p,d,queue}=fixture([4,1,1,4,1,1]);Object.assign(p,{x:0,y:0,status:'prone'});Object.assign(d,{x:1,y:1,status:'stunned'});g.endTurn();cast(g,'Fireball',0,0);assert.equal(p.status,'prone');assert.equal(d.status,'stunned');assert.equal(queue.length,0);
 });
 test('Steady Footing avoids Fireball damage; Safe Pair of Hands places the ball first',()=>{
- const {g,p,d,queue}=fixture([4,1,1,6]);Object.assign(d,{status:'reserve',x:null,y:null});p.extraSkills=['Steady Footing'];g.endTurn();cast(g,'Fireball');choose(g,'Use Steady Footing');assert.equal(p.status,'standing');assert.equal(queue.length,0);
+ const {g,p,d,queue}=fixture([4,6]);Object.assign(d,{status:'reserve',x:null,y:null});p.extraSkills=['Steady Footing'];g.endTurn();cast(g,'Fireball');choose(g,'Use Steady Footing');assert.equal(p.status,'standing');assert.equal(queue.length,0);
  const f=fixture([4,1,1]);Object.assign(f.d,{status:'reserve',x:null,y:null});f.p.extraSkills=['Safe Pair of Hands'];f.g.ball={x:10,y:7,carrier:f.p.id};f.g.endTurn();cast(f.g,'Fireball');assert.equal(f.g.pending.kind,'Safe Pair of Hands');choose(f.g,'Place ball at 10, 7');assert.equal(f.g.ball.carrier,null);assert.deepEqual([f.g.ball.x,f.g.ball.y],[9,6]);assert.equal(f.queue.length,0);
 });
 test('Fireball finishes each victim medical sequence before the next target',()=>{
@@ -62,6 +62,4 @@ test('Fireball releases a knocked-out carrier ball before offering medical treat
  const {g,p,d,queue}=fixture([4,6,6,4,3,1],[{wizards:1,apothecary:1},{}]);Object.assign(d,{status:'reserve',x:null,y:null});g.ball={x:10,y:7,carrier:p.id};g.endTurn();cast(g,'Fireball');assert.equal(g.pending.kind.startsWith('Apothecary'),true);assert.equal(g.ball.carrier,null);assert.deepEqual([g.ball.x,g.ball.y],[9,6]);assert.equal(queue.length,0);choose(g,'Use Apothecary');assert.equal(p.status,'stunned');assert.equal(g.phase,'play');
 });
 
-test('Fireball injury and casualty dice precede successful Steady Footing and leave no injury record',()=>{
- const {g,p,d,queue}=fixture([4,6,6,6,6,15,1,6]);Object.assign(d,{status:'reserve',x:null,y:null});p.extraSkills=['Steady Footing'];g.endTurn();cast(g,'Fireball');assert.equal(g.pending.kind,'Steady Footing');assert.equal(queue.length,1);choose(g,'Use Steady Footing');assert.equal(p.status,'standing');assert.equal(p.casualty,undefined);assert.equal(g.injuryRecords.length,0);assert.equal(queue.length,0);
-});
+test('successful Steady Footing prevents Fireball armour and injury dice',()=>{const {g,p,d,queue}=fixture([4,6]);Object.assign(d,{status:'reserve',x:null,y:null});p.extraSkills=['Steady Footing'];g.endTurn();cast(g,'Fireball');assert.equal(g.pending.kind,'Steady Footing');assert.equal(queue.length,1);choose(g,'Use Steady Footing');assert.equal(p.status,'standing');assert.equal(p.casualty,undefined);assert.equal(g.injuryRecords.length,0);assert.equal(queue.length,0);});
