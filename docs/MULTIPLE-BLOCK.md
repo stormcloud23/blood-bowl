@@ -1,5 +1,7 @@
 # Multiple Block and committed result groups
 
+Current rules: [November 2026 FAQ overrides](NOVEMBER-2026-FAQ.md) take precedence over older FFB comparisons below.
+
 Based on merged main `634a179` (casualty/treatment PR #11). The owner's
 checkerboard and endzone colors are preserved. The game remains a standalone
 browser application with no backend or Java runtime.

@@ -142,6 +142,7 @@ class ComputerCoach {
    if(candidates[0])choice=candidates[0].option;
   }
   else if(q.kind==="Juggernaut")choice=this.blockValue(g,{...g.blockAction,blitz:false},"Both Down")>3?"Apply Both Down":"Treat as Push Back";
+  else if(q.kind.startsWith("Foul — choose offensive assists"))choice=options[options.length-1];
   else if(q.kind==="Dirty Player")choice=options.find(o=>o.startsWith("Add +1"))||choice;
   else if(q.kind==="Chainsaw foul")choice="Foul normally";
   else if(options.includes("Use Block"))choice="Use Block";

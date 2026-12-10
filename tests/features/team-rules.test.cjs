@@ -12,30 +12,24 @@ test('Team Captain grants free Pro, can be changed in a draft, and excludes Big 
  const s=new LeagueStore(catalogue),t=s.create('human','Humans'),a=s.hire(t.id,0),b=s.hire(t.id,2),ogre=s.hire(t.id,5),value=s.values(t).tv;
  s.appointCaptain(t.id,a.id);assert.ok(a.profile.skills.includes('Pro'));assert.equal(s.values(t).tv,value);s.appointCaptain(t.id,b.id);assert.ok(!a.profile.skills.includes('Pro'));assert.ok(b.profile.skills.includes('Pro'));assert.throws(()=>s.appointCaptain(t.id,ogre.id),/Big Guy/);assert.equal(t.captainId,b.id);assert.doesNotThrow(()=>new LeagueStore(catalogue,s.data));
 });
-test('a submitted captain can only be released after a characteristic injury, then replaced',()=>{
- const s=new LeagueStore(catalogue),t=s.create('human','Humans');for(let i=0;i<12;i++)s.hire(t.id,0);const p=t.players[0];s.appointCaptain(t.id,p.id);s.submit(t.id);assert.throws(()=>s.appointCaptain(t.id,t.players[1].id),/cannot be replaced/);assert.throws(()=>s.fire(t.id,p.id),/characteristic/);p.injuries.push({attribute:'ma'});p.profile.ma--;s.fire(t.id,p.id);assert.equal(t.captainId,undefined);s.appointCaptain(t.id,t.players[0].id);assert.ok(t.players[0].captain);
-});
+test('a removed captain can be replaced without a characteristic injury',()=>{const s=new LeagueStore(catalogue),t=s.create('human','Humans');for(let i=0;i<12;i++)s.hire(t.id,0);const p=t.players[0];s.appointCaptain(t.id,p.id);s.submit(t.id);assert.throws(()=>s.appointCaptain(t.id,t.players[1].id),/cannot be replaced/);s.fire(t.id,p.id);assert.equal(t.captainId,undefined);s.appointCaptain(t.id,t.players[0].id);assert.ok(t.players[0].captain);});
+
 test('captain nominations reject forged duplicate captains in backups',()=>{
  const s=new LeagueStore(catalogue),t=s.create('human','Humans');s.hire(t.id,0);s.hire(t.id,0);s.appointCaptain(t.id,t.players[0].id);t.players[1].captain=true;assert.throws(()=>new LeagueStore(catalogue,s.data),/Captain/);
 });
-test('captain on a six saves a regular re-roll, including while prone and distracted',()=>{
- const {g,p}=captainGame();p.status='prone';p.distracted=true;const queue=rolls(g,[6]);assert.equal(g.useTeamReroll(p),true);assert.equal(g.rerolls[0],2);assert.equal(queue.length,0);
-});
+test('captain no longer grants a free team reroll or consumes a captain die',()=>{const {g,p}=captainGame();p.status='prone';p.distracted=true;const queue=rolls(g,[]);assert.ok(g.useTeamReroll(p));assert.equal(g.rerolls[0],1);assert.equal(queue.length,0);});
+
 test('a captain failure spends the normal pool, while a reserve captain rolls nothing',()=>{
  const {g,p}=captainGame();rolls(g,[5]);assert.ok(g.useTeamReroll(p));assert.equal(g.rerolls[0],1);p.x=null;p.y=null;p.status='reserve';const queue=rolls(g,[]);assert.ok(g.useTeamReroll(p));assert.equal(g.rerolls[0],0);assert.equal(queue.length,0);
 });
-test('captain preservation happens before Loner and cannot bypass a failed Loner',()=>{
- const {g}=captainGame(),ogre=g.players.find(p=>p.team===0&&g.bigGuy(p));field(ogre,6,7);const queue=rolls(g,[6,1]);assert.equal(g.useTeamReroll(ogre),false);assert.equal(g.rerolls[0],2);assert.equal(queue.length,0);
-});
-test('captain saves Leader or expiring coaching resources without changing their priority',()=>{
- const {g,p}=captainGame();p.extraSkills.push('Leader');g.leaderPool[0]=true;rolls(g,[6]);assert.ok(g.useTeamReroll(p));assert.equal(g.leaderPool[0],true);assert.equal(g.rerolls[0],2);rolls(g,[2]);assert.ok(g.useTeamReroll(p));assert.equal(g.leaderPool[0],false);assert.equal(g.rerolls[0],2);
- g.leaderPool[0]=true;g.driveBonus[0]=1;rolls(g,[3]);const before=[...g.rerolls];assert.ok(g.useTeamReroll(p));g.consumeBonus(before);assert.equal(g.leaderPool[0],true);assert.equal(g.driveBonus[0],0);
-});
-test('successful Mascots can be preserved but failed Mascots are spent without a captain roll',()=>{
- const {g,p}=captainGame();g.mascots[0]=1;rolls(g,[4,6]);assert.ok(g.useRerollSource(p,'Mascot'));assert.equal(g.mascots[0],1);const queue=rolls(g,[1]);assert.equal(g.useRerollSource(p,'Mascot'),false);assert.equal(g.mascots[0],0);assert.equal(queue.length,0);
-});
-test('exhibition captain selection is guarded and setup must field an available captain',()=>{
- const g=game(),base=g.players[0],extra={...base,id:'0-12',number:12,extraSkills:[]};g.players.push(extra);assert.ok(g.chooseCaptain(0,extra.id));g.phase='kickChoice';g.chooseKicking(0);assert.ok(g.onPitch(extra));g.benchSetup(extra.id);assert.ok(g.setupErrors(0).some(e=>e.includes('Captain')));assert.equal(g.chooseCaptain(0,base.id),false);
+test('captain cannot bypass Loner',()=>{const {g}=captainGame(),ogre=g.players.find(p=>p.team===0&&g.bigGuy(p));field(ogre,6,7);const queue=rolls(g,[1]);assert.equal(g.useTeamReroll(ogre),false);assert.equal(g.rerolls[0],1);assert.equal(queue.length,0);});
+
+test('captain does not preserve Leader rerolls',()=>{const {g,p}=captainGame();p.extraSkills.push('Leader');g.leaderPool[0]=true;rolls(g,[]);assert.ok(g.useTeamReroll(p));assert.equal(g.leaderPool[0],false);assert.equal(g.rerolls[0],2);});
+
+test('captain does not preserve successful Mascots',()=>{const {g,p}=captainGame();g.mascots[0]=1;const queue=rolls(g,[4]);assert.ok(g.useRerollSource(p,'Mascot'));assert.equal(g.mascots[0],0);assert.equal(queue.length,0);});
+
+test('exhibition captain selection is guarded and setup may bench an available captain',()=>{
+ const g=game(),base=g.players[0],extra={...base,id:'0-12',number:12,extraSkills:[]};g.players.push(extra);assert.ok(g.chooseCaptain(0,extra.id));g.phase='kickChoice';g.chooseKicking(0);assert.ok(g.onPitch(extra));g.benchSetup(extra.id);assert.equal(g.setupErrors(0).some(e=>e.includes('Captain')),false);assert.equal(g.chooseCaptain(0,base.id),false);
 });
 test('captain identity and Pro reach league match snapshots and survive an active backup',()=>{
  const {s,teams}=league('human','skaven');s.appointCaptain(teams[0].id,teams[0].players[0].id);const f=s.startFixture(...teams.map(t=>t.id)),g=new MatchGame(f.teams);assert.ok(g.players[0].captain);assert.ok(g.has(g.players[0],'Pro'));assert.doesNotThrow(()=>new LeagueStore(catalogue,s.data));
@@ -90,7 +84,7 @@ test('a 16-player roster may raise a temporary seventeenth reserve but cannot re
  const {s,teams}=league('necromantic-horror','human');teams[0].treasury+=500000;for(let i=0;i<5;i++)s.hire(teams[0].id,0);const f=s.startFixture(...teams.map(t=>t.id)),g=new MatchGame(f.teams);g.leagueFixtureId=f.id;g.players.forEach(p=>p.fieldedDrive=1);rolls(g,[16,1]);g.resolveInjury(g.players.find(p=>p.team===1),12);assert.equal(g.players.filter(p=>p.team===0).length,17);g.phase='finished';g.fans=[1,1];s.finishFixture(g,[0,1].map(i=>g.players.filter(p=>p.team===i&&p.fieldedDrive).slice(0,6).map(p=>p.id)));const t=s.team(teams[0].id),id=t.postgame.recruits[0].id;assert.throws(()=>s.hireRaised(t.id,id),/full/);assert.equal(t.players.length,16);
 });
 test('a dead league captain leaves a validated replacement vacancy without transferring free Pro',()=>{
- const {s,teams}=league('human','necromantic-horror');s.appointCaptain(teams[0].id,teams[0].players[0].id);const f=s.startFixture(...teams.map(t=>t.id)),g=new MatchGame(f.teams);g.leagueFixtureId=f.id;g.players.forEach(p=>p.fieldedDrive=1);rolls(g,[16,1]);g.resolveInjury(g.players[0],12);g.phase='finished';g.fans=[1,1];s.finishFixture(g,[0,1].map(i=>g.players.filter(p=>p.team===i&&p.fieldedDrive).slice(0,6).map(p=>p.id)));const t=s.team(teams[0].id);assert.equal(t.captainId,undefined);assert.equal(t.captainVacancy,true);assert.doesNotThrow(()=>new LeagueStore(catalogue,s.data));assert.ok(!t.players.some(p=>p.profile.skills.includes('Pro')));s.appointCaptain(t.id,t.players.find(p=>!p.profile.traits.includes("Big Guy")).id);assert.equal(t.captainVacancy,undefined);assert.doesNotThrow(()=>new LeagueStore(catalogue,s.data));
+ const {s,teams}=league('human','necromantic-horror');s.appointCaptain(teams[0].id,teams[0].players[0].id);const f=s.startFixture(...teams.map(t=>t.id)),g=new MatchGame(f.teams);g.leagueFixtureId=f.id;g.players.forEach(p=>p.fieldedDrive=1);rolls(g,[16,1]);g.resolveInjury(g.players[0],12);g.phase='finished';g.fans=[1,1];s.finishFixture(g,[0,1].map(i=>g.players.filter(p=>p.team===i&&p.fieldedDrive).slice(0,6).map(p=>p.id)));const t=s.team(teams[0].id);assert.equal(t.captainId,undefined);assert.equal(t.captainVacancy,true);assert.doesNotThrow(()=>new LeagueStore(catalogue,s.data));assert.ok(!t.players.some(p=>p.profile.skills.includes('Pro')));assert.throws(()=>s.appointCaptain(t.id,t.players.find(p=>!p.profile.traits.includes("Big Guy")).id),/post-game/);s.prepareNext(t.id);s.appointCaptain(t.id,t.players.find(p=>!p.profile.traits.includes("Big Guy")).id);assert.equal(t.captainVacancy,undefined);assert.doesNotThrow(()=>new LeagueStore(catalogue,s.data));
 });
 test('Masters waits for grouped bomb deaths and raises only once while resuming the medical group',()=>{
  const g=game('shambling-undead','human'),victims=g.players.filter(p=>p.team===1).slice(0,2),context={attacker:victims[0],stage:'blast',injuries:[]};g.bombContext=context;rolls(g,[16,1,16,1]);for(const p of victims)g.resolveInjury(p,12);assert.equal(context.injuries.length,2);assert.equal(g.injuryRecords.length,0);context.stage='medical';let completed=0;g.resolveMedicalGroups(context,()=>completed++);assert.equal(g.pending.kind,'Raise Dead lineman');g.decide('Raise Skeleton Lineman');assert.equal(completed,1);assert.equal(g.injuryRecords.length,2);assert.equal(g.players.filter(p=>p.raisedKind).length,1);assert.equal(g.pending,null);

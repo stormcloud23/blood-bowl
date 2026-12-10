@@ -98,6 +98,7 @@ const MATCH_RESOURCES={
  tempCheerleaders:{label:"Temp Agency Cheerleaders",group:"inducement",max:4,cost:20000,initial:0},
  masterChef:{label:"Halfling Master Chef",group:"inducement",max:1,cost:300000,initial:0},
  riotousRookies:{label:"Riotous Rookies",group:"inducement",max:1,cost:100000,initial:0},
+ purchasedPrayers:{label:"Prayers to Nuffle",group:"inducement",max:3,cost:25000,initial:0},
  wizards:{label:"Wizard",group:"inducement",max:1,cost:150000,initial:0},
  josefBugman:{label:"Josef Bugman",group:"inducement",max:1,cost:100000,initial:0}
 };
@@ -121,8 +122,7 @@ class MatchGame extends MatchBase {
  afterDeath(victim,record,done){const team=1-victim.team;if(!this.hasTeamRule(team,"Masters of Undeath")||this.plagueUsed[team]||this.profile(victim).st>4||this.has(victim,"Stunty")){done();return;}const roles=this.teams[team].positions.map((p,i)=>p.traits.includes("Lineman")?i:-1).filter(i=>i>=0),raise=role=>{this.plagueUsed[team]=true;this.raisedDeadUsed[team]=true;const p=this.addRaisedLineman(team,role,victim,"Masters of Undeath");this.note("Masters of Undeath: #"+p.number+" joins reserves.");done();};if(!roles.length){done();return;}if(roles.length===1){raise(roles[0]);return;}const options=roles.map(role=>"Raise "+this.teams[team].positions[role].name);this.skillChoice("Raise Dead lineman",team,options,choice=>raise(roles[options.indexOf(choice)]));}
  chooseCaptain(team,id){if(this.league||this.phase!=="fans"||this.pending||!this.hasTeamRule(team,"Team Captain"))return false;const p=this.players.find(p=>p.id===id&&p.team===team&&!p.star&&!p.mercenary&&!this.bigGuy(p));if(!p)return false;for(const old of this.players.filter(p=>p.team===team&&p.captain)){old.captain=false;if(old.captainGrantedPro)old.extraSkills=(old.extraSkills||[]).filter(s=>s!=="Pro");old.captainGrantedPro=false;}p.captain=true;p.captainGrantedPro=!this.has(p,"Pro");if(p.captainGrantedPro)p.extraSkills=[...(p.extraSkills||[]),"Pro"];return true;}
  configureCaptain(team){if(this.league||this.phase!=="fans"||this.pending||!this.hasTeamRule(team,"Team Captain"))return false;const players=this.players.filter(p=>p.team===team&&!p.star&&!p.mercenary&&!this.bigGuy(p)),options=players.map(p=>"Captain #"+p.number);this.skillChoice("Choose Team Captain",team,[...options,"Keep current choice"],choice=>{const p=players[options.indexOf(choice)];if(p)this.chooseCaptain(team,p.id);});return true;}
- captainSaves(team){if(!this.players.some(p=>p.team===team&&p.captain&&this.onPitch(p)))return false;const saved=this.roll("Team Captain saves re-roll on 6")===6;this.note(saved?"Team Captain preserves the re-roll.":"Team Captain does not preserve the re-roll.");return saved;}
- useTeamReroll(p){if(!this.canTeamReroll(p))return false;if(!this.captainSaves(p.team))return super.useTeamReroll(p);const loner=this.parameter(p,"Loner");return !loner||this.roll("Loner needs "+loner.match(/\d+/)[0]+"+")>=Number(loner.match(/\d+/)[0]);}
+
  resourceSpec(team,key){
   const base=MATCH_RESOURCES[key];if(!base)return null;const spec={...base};
   if(key==="dedicatedFans"&&(this.league||this.teams[team].exhibitionSaved))spec.max=7;
@@ -538,7 +538,7 @@ class MatchGame extends MatchBase {
  useRerollSource(p,source){
   if(source==="Team")return super.useRerollSource(p,source);
   if(!["Mascot","Mascot then Team"].includes(source)||!this.rerollSources(p).includes(source))return false;
-  const success=this.roll("Mascot needs 4+")>=4;if(!success||!this.captainSaves(p.team))this.mascots[p.team]--;this.note(success?"Mascot grants the re-roll.":"Mascot fails to grant the re-roll.");
+  const success=this.roll("Mascot needs 4+")>=4;this.mascots[p.team]--;this.note(success?"Mascot grants the re-roll.":"Mascot fails to grant the re-roll.");
   if(!success)return source==="Mascot then Team"&&this.useTeamReroll(p);
   const loner=this.parameter(p,"Loner");return !loner||this.roll("Loner for Mascot")>=Number(loner.match(/\d+/)[0]);
  }
@@ -576,13 +576,14 @@ class MatchGame extends MatchBase {
  prayerValue(team){const t=this.teams[team];return (t.ctv??t.lineup.reduce((n,r)=>n+(this.hasTeamRule(team,"Low Cost Linemen")&&t.positions[r].traits.includes("Lineman")?0:t.positions[r].cost),0)+this.resourceCosts(team).staff)+this.resourceCosts(team).inducements;}
  finishInducementPurchases(){
   if(this.prayersApplied)return false;this.finalizeStars();this.prayersApplied=true;this.phase="prayers";
-  const values=[this.prayerValue(0),this.prayerValue(1)],team=values[0]<values[1]?0:1,count=this.learning?0:Math.min(16,Math.floor(Math.abs(values[0]-values[1])/50000));
+  const values=[this.prayerValue(0),this.prayerValue(1)],team=values[0]<values[1]?0:1,count=this.learning?0:Math.min(16-(this.resourceChoices[team].purchasedPrayers||0),Math.floor(Math.abs(values[0]-values[1])/50000));
   this.prayerValues=values;this.prayerCount=count;this.note("Post-inducement values: "+values.map(n=>n.toLocaleString()).join(" / ")+" gp; "+count+" underdog prayer(s).");
   const pool=[...MATCH_PRAYERS],queue=[];for(let i=0;i<count;i++){const index=this.roll("Underdog Prayer selection",pool.length)-1;queue.push(pool.splice(index,1)[0]);}
-  const next=()=>{if(queue.length){this.applyPrayer(team,queue.shift(),next);return;}this.applyRiotousRookies();this.phase="rolloff";this.note("Inducements and prayers are ready.");};next();return true;
+  const purchased=[];for(const t of [0,1]){const available=MATCH_PRAYERS.filter(name=>t!==team||!queue.includes(name));for(let i=0;i<(this.resourceChoices[t].purchasedPrayers||0);i++)purchased.push({team:t,name:available.splice(this.roll("Purchased Prayer selection",available.length)-1,1)[0]});}
+  const next=()=>{if(queue.length){this.applyPrayer(team,queue.shift(),next);return;}if(purchased.length){const p=purchased.shift();this.applyPrayer(p.team,p.name,next);return;}this.applyRiotousRookies();this.phase="rolloff";this.note("Inducements and prayers are ready.");};next();return true;
  }
  prayerPlayers(team){return this.players.filter(p=>p.team===team&&p.status==="reserve"&&!p.star&&!p.eaten);}
- prayerSkillOptions(p){const access=this.profile(p).primary.split(/\s+/),needs={"Lethal Flight":"Right Stuff","Saboteur":"Secret Weapon","Strong Arm":"Throw Team-mate","Bullseye":"Throw Team-mate"},conflicts=[["Frenzy","Grab"],["Frenzy","Hit and Run"],["Leap","Pogo"]];return Object.entries(MatchSkillGroups).filter(([cat])=>cat!=="Traits"&&access.includes(cat[0])).flatMap(([,names])=>names).filter(s=>!this.has(p,s)&&(!needs[s]||this.has(p,needs[s]))&&!conflicts.some(([a,b])=>s===a&&this.has(p,b)||s===b&&this.has(p,a))).sort();}
+ prayerSkillOptions(p){const access=this.profile(p).primary.split(/\s+/),needs={"Lethal Flight":"Right Stuff","Saboteur":"Secret Weapon","Strong Arm":"Throw Team-mate","Bullseye":"Throw Team-mate"},conflicts=[["Frenzy","Grab"],["Frenzy","Hit and Run"],["Leap","Pogo"]];return Object.entries(MatchSkillGroups).filter(([cat])=>cat!=="Traits"&&access.includes(cat[0])).flatMap(([,names])=>names).filter(s=>!this.has(p,s)&&(!needs[s]||this.has(p,needs[s])||["Strong Arm","Bullseye"].includes(s)&&this.has(p,"Kick Team-mate"))&&!conflicts.some(([a,b])=>s===a&&this.has(p,b)||s===b&&this.has(p,a))).sort();}
  applyPrayer(team,name,done=()=>{}){
   if(![0,1].includes(team)||!MATCH_PRAYERS.includes(name)||this.pending||this.hasPrayer(team,name))return false;
   this.prayers[team].push(name);const record={team,name,players:[]};this.prayerHistory.push(record);this.note(this.teams[team].name+" prayer: "+name+" (until full time).");
@@ -671,7 +672,7 @@ class MatchGame extends MatchBase {
   if(list.length!==needed)errors.push("Field "+needed+" eligible player(s).");
   if(list.some(p=>!this.ownHalf(team,p.x)||p.heatOut||p.status!=="standing"))errors.push("All players must be eligible and in their own half.");
   if(list.filter(p=>p.x===this.line(team)&&this.centre(p.y)).length<Math.min(3,needed))errors.push("Place at least "+Math.min(3,needed)+" player(s) on the central Line of Scrimmage.");
-  if(list.filter(p=>p.y<4).length>2||list.filter(p=>p.y>10).length>2)errors.push("At most two players in each Wide Zone.");if(this.available(team).some(p=>p.captain&&!this.onPitch(p)))errors.push("Field your Team Captain if able.");return errors;
+  if(list.filter(p=>p.y<4).length>2||list.filter(p=>p.y>10).length>2)errors.push("At most two players in each Wide Zone.");return errors;
  }
  formationRole(p){
   const profile=this.profile(p),tags=this.keywords(p);
@@ -887,9 +888,9 @@ class MatchGame extends MatchBase {
  canKickTeamMate(p){return this.phase==="play"&&super.canKickTeamMate(p);}
  canBallAction(p,kind){return this.phase==="play"&&super.canBallAction(p,kind);}
  block(a,d){if(this.phase!=="play")return false;if(this.canBlock(this.players.find(p=>p.id===a),this.players.find(p=>p.id===d)))this.turnActionStarted=true;const p=this.players.find(p=>p.id===a);if(this.canBlock(p,d)&&this.offerCarryStart(p,()=>this.block(a,d)))return true;this.stallCandidate=p&&this.canScoreWithoutDice(p)?a:null;const target=this.players.find(p=>p.id===d);if(this.canBlock(p,target)&&this.distance(p,target)===2){p.vinesAction=true;}else if(p)p.vinesAction=false;const result=super.block(a,d);if(result&&p.vinesAction)p.vinesHalf=this.half;return result;}
- options(p,kind){const result=[...super.options(p,kind),...this.actionRerollSources(p,kind)];return this.phase==="play"?result:result.filter(s=>s!=="Team");}
+ options(p,kind){const result=[...super.options(p,kind),...this.actionRerollSources(p,kind)];return ["play","charge"].includes(this.phase)?result:result.filter(s=>s!=="Team");}
  test(p,kind,target,yes,no){if(["Intercept","Bomb interception"].includes(kind)&&this.has(p,"Yoink!")&&!p.yoinkUsed){this.skillChoice("Yoink!",p.team,["Use Yoink!","Keep Yoink!"],option=>{if(option==="Use Yoink!"){p.yoinkUsed=true;this.resolveSkillTest(p,kind,2,yes,no);}else this.normalMatchTest(p,kind,target,yes,no);});return;}this.normalMatchTest(p,kind,target,yes,no);}
- normalMatchTest(p,kind,target,yes,no){if((this.weather==="Blizzard"||this.hasPrayer(1-p.team,"Moles under the Pitch"))&&kind==="Rush")target+=(this.weather==="Blizzard"?1:0)+(this.hasPrayer(1-p.team,"Moles under the Pitch")?1:0);if(this.weather==="Pouring Rain"&&["Pick up","Catch","Intercept","Bomb interception"].includes(kind))target++;super.test(p,kind,target,yes,n=>{if(kind==="Bone Head"&&this.carried?.carrier===p)this.undoCarry();no(n);});}
+ normalMatchTest(p,kind,target,yes,no){if((this.weather==="Blizzard"||this.hasPrayer(1-p.team,"Moles under the Pitch"))&&kind==="Rush")target+=(this.weather==="Blizzard"?1:0)+(this.hasPrayer(1-p.team,"Moles under the Pitch")?1:0);if(this.weather==="Pouring Rain"&&["Pick up","Secure the Ball","Catch","Intercept","Bomb interception"].includes(kind))target++;super.test(p,kind,target,yes,n=>{if(kind==="Bone Head"&&this.carried?.carrier===p)this.undoCarry();no(n);});}
  passPreview(x,y){const result=super.passPreview(x,y);if(result&&this.weather==="Very Sunny"&&this.action!=="bomb")result.target++;return result;}
  throwPreview(x,y){const result=super.throwPreview(x,y);if(result&&this.weather==="Very Sunny")result.target++;return result;}
  passRange(from,to){const result=super.passRange(from,to);if(this.weather==="Blizzard"&&result?.band>1)return null;const target=this.at(to.x,to.y);return result&&this.action==="pass"&&Number.isInteger(from.team)&&Number.isInteger(from.role)&&this.parameter(from,"Working in Tandem")==="Working in Tandem (pass)"&&target?.team===from.team&&this.parameter(target,"Working in Tandem")==="Working in Tandem (block)"?{...result,band:0,name:"Pass to Partner",partner:true}:result;}
@@ -977,12 +978,10 @@ class MatchGame extends MatchBase {
    const p=targets[i++];if(this.roll("Fireball #"+p.number+" needs 4+")<4){next();return;}
    const origin={x:p.x,y:p.y},standing=p.status==="standing";
    if(this.starSpellDamage(p,"Fireball",origin,standing,next))return;
-   // FFB rolls the injury before offering Steady Footing; a successful save
-   // discards that result, including any casualty dice already consumed.
+   const damage=()=>{
    const armour=this.has(p,"Ball & Chain")?Infinity:this.roll("Fireball Armour")+this.roll("Fireball Armour"),av=parseInt(this.profile(p).av),bonus=armour<av&&!this.has(p,"Iron Hard Skin")?1:0;
    let entry=null;
    if(armour+bonus>=av){this.spellInjuryCapture=e=>{entry=e;};try{this.resolveInjury(p,this.roll("Fireball Injury")+this.roll("Fireball Injury")+(bonus?0:1),()=>{},{source:{cause:"Fireball"}});}finally{this.spellInjuryCapture=null;}}
-   const damage=()=>{
     if(standing){p.status="prone";p.rooted=false;this.onProne(p);}
     const finish=()=>this.releaseProneBall(p,origin,next);
     if(entry){entry.prepare();this.releaseProneBall(p,origin,()=>super.scheduleInjury(entry,next));}else finish();
@@ -1000,8 +999,8 @@ class MatchGame extends MatchBase {
  }
  wouldEndTurnTriggerStalling(excluded=null){const p=this.players.find(q=>q.id===this.ball.carrier);return this.phase==="play"&&this.turns[this.active]<=6&&p&&p!==excluded&&p.team===this.active&&!p.used&&!p.stallingChecked&&this.canScoreWithoutDice(p);}
  checkStalling(p,afterPrevention=null){
-  if(this.phase!=="play"||this.finished||this.pending||p?.team!==this.active||p.stallingChecked||this.stallCandidate!==p.id||this.ball.carrier!==p.id)return;
-  this.stallCandidate=null;p.stallingChecked=true;this.stalledTeams[p.team]=true;if(this.turns[this.active]>6){this.note("Stalling: no crowd roll in turns 7–8.");return;}
+  if(this.phase!=="play"||this.finished||this.pending||p?.team!==this.active||p.stallingChecked||this.stallCandidate!==p.id||this.ball.carrier!==p.id&&!p.fumblerooskiStall)return;
+  this.stallCandidate=null;p.fumblerooskiStall=false;p.stallingChecked=true;this.stalledTeams[p.team]=true;if(this.turns[this.active]>6){this.note("Stalling: no crowd roll in turns 7–8.");return;}
   this.note("Stalling: the crowd may take action.");if(this.roll("Crowd Takes Action")>=this.turns[this.active])this.fall(p,{prevented:afterPrevention});
  }
  finish(){if(this.bombContext?.twoBombs===2&&this.bombContext.stage==="aim")return false;if(this.carried&&!this.pending&&this.mover===this.carried.carrier.id){this.placeCarried(turnover=>{if(turnover)this.endTurn(true);else{this.checkScore();if(["play","charge"].includes(this.phase))this.finish();}});return true;}const p=this.players.find(q=>q.id===this.mover),result=super.finish();if(result&&p)this.checkStalling(p);return result;}

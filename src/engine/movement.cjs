@@ -234,7 +234,7 @@ class MovementGame {
   if(!Number.isFinite(pa)||pa<=0)return "FUMBLE";
   if(roll===1)return safePass?"SAVED_FUMBLE":"FUMBLE";
   if(roll===6||roll-modifier>=pa)return "ACCURATE";
-  return roll-modifier<=1?"FUMBLE":"INACCURATE";
+  return roll-modifier<1?"FUMBLE":"INACCURATE";
  }
  afterPassRoll(p,roll,modifier,pa,done){done(0);}
  extendPassDecision(q,modifier,pa,apply){}
@@ -329,7 +329,7 @@ class MovementGame {
  block(attackerId,targetId){
   const attacker=this.players.find(p=>p.id===attackerId),target=this.players.find(p=>p.id===targetId);
   if(!this.canBlock(attacker,target))return false;
-  this.bombBlasts=null;attacker.used=true;attacker.distracted=false;this.action="block";this.mover=attacker.id;
+  this.bombBlasts=null;attacker.used=true;attacker.brawlerUsed=false;attacker.distracted=false;this.action="block";this.mover=attacker.id;
   const perform=()=>{this.mover=null;this.rollBlock(attacker,target,false);},failed=()=>{attacker.distracted=true;this.mover=null;this.action=null;this.note("Block activation trait failed; activation ends without turnover.");this.blockActivationFailed?.();},ready=()=>this.activationExtra(attacker,"block",perform,failed);
   if(this.has(attacker,"Bone Head"))this.test(attacker,"Bone Head",2,ready,failed);
   else if(this.has(attacker,"Really Stupid")){const helper=this.players.some(q=>q.id!==attacker.id&&q.team===attacker.team&&this.onPitch(q)&&q.status==="standing"&&!q.distracted&&!this.has(q,"Really Stupid")&&this.distance(q,attacker)===1);this.test(attacker,"Really Stupid",helper?2:4,ready,failed);}
@@ -355,8 +355,8 @@ class MovementGame {
    this.pending={type:"blockSelect"};this.note("Team re-roll: re-rolled the Block Dice pool.");return true;
   }
   if(source==="Brawler"){
-   const a=b.attacker;if(b.blitz||!this.has(a,"Brawler")||b.brawlerUsed||index===null||this.blockFace(b.dice[index])!=="Both Down")return false;
-   b.brawlerUsed=true;b.poolLocked=true;b.dice[index]=this.roll("Brawler re-roll for Block die "+(index+1));this.pending={type:"blockSelect"};return true;
+   const a=b.attacker;if(b.blitz||!this.has(a,"Brawler")||a.brawlerUsed||b.brawlerUsed||index===null||this.blockFace(b.dice[index])!=="Both Down")return false;
+   b.brawlerUsed=true;a.brawlerUsed=true;b.poolLocked=true;b.dice[index]=this.roll("Brawler re-roll for Block die "+(index+1));this.pending={type:"blockSelect"};return true;
   }
   if(source==="Pro"){
    const a=b.attacker;if(!this.has(a,"Pro")||a.proUsed)return false;
@@ -507,7 +507,7 @@ class MovementGame {
   const p=this.players.find(p=>p.id===id);if(!this.canStart(p))return false;
   if(action==="secure"&&!this.canSecure(p))return false;
   if(["pass","handoff"].includes(action)&&!this.canBallAction(p,action))return false;
-  this.bombBlasts=null;this.mover=id;p.used=true;p.spent=0;p.distracted=false;
+  this.bombBlasts=null;this.mover=id;p.used=true;p.spent=0;p.brawlerUsed=false;p.distracted=false;
   this.action=action;
   this.ballActionDone=false;if(action==="pass")this.passUsed[p.team]=true;if(action==="handoff")this.handoffUsed[p.team]=true;
   if(action==="secure")this.secureUsed[p.team]=true;

@@ -20,11 +20,8 @@ test('declining Shadowing consumes no die or allowance and cannot be replayed',(
  const {g,d,queue}=fixture([6]);g.step(9,6);const old=g.pending;
  assert.equal(g.decide('invalid'),false);g.decide('Decline');assert.equal(g.shadowingCounts?.[d.id],undefined);assert.equal(d.x,11);assert.equal(queue.length,0);assert.equal(old.resolve('Decline'),false);
 });
-test('Shadowing happens after dodge re-rolls, including when the final dodge fails',()=>{
- const {g,p,d,queue}=fixture([1,1,4,1,1]);g.rerolls=[1,2];d.extraSkills.push('Pro');g.step(9,6);
- assert.equal(g.pending.kind,'Dodge');g.decide('Team');assert.match(g.pending.kind,/Shadowing/);assert.equal(p.status,'standing');
- select(g);assert.equal(d.x,10);assert.equal(p.status,'prone');assert.equal(g.active,1);assert.deepEqual(g.rerolls,[0,2]);assert.equal(d.proUsed,false);assert.equal(queue.length,0);
-});
+test('a failed final dodge never triggers Shadowing',()=>{const {g,p,d}=fixture([1,1,1,1]);g.rerolls=[1,2];g.step(9,6);g.decide('Team');assert.equal(g.pending,null);assert.equal(p.status,'prone');assert.equal(d.x,11);assert.deepEqual(g.rerolls,[0,2]);});
+
 test('only one shadower can react to an exit and failed attempts count toward MA',()=>{
  const {g,d}=fixture([6,1,6]);const second=g.players[12];Object.assign(second,{x:10,y:6,status:'standing',extraSkills:['Shadowing']});
  g.teams[d.team].positions[d.role].ma=1;g.step(9,6);assert.equal(g.pending.options.length,3);select(g);assert.equal(g.pending,null);
@@ -69,10 +66,8 @@ test('Arm Bar applies to a natural-one Leap fall in the departure square, withou
 test('Arm Bar cannot modify a Rush failure even during a planned dodge',()=>{
  const {g,p,queue}=fixture([1,1,1],['Arm Bar']);p.spent=g.profile(p).ma;g.step(9,6);assert.equal(g.pending,null);assert.equal(p.status,'prone');assert.equal(queue.length,0);
 });
-test('Arm Bar owner is chosen before Shadowing, and armour waits for both decisions',()=>{
- const {g,p,d,queue}=fixture([1,4,4,4,4,5],['Arm Bar','Shadowing']);g.step(9,6);select(g);assert.match(g.pending.kind,/Shadowing/);assert.equal(queue.length,5);
- select(g);assert.equal(d.x,10);assert.equal(g.pending.kind,'Arm Bar');g.decide('Add +1 to Armour');assert.equal(p.status,'knocked-out');assert.equal(queue.length,0);assert.equal(g.interruptions.length,0);
-});
+test('Arm Bar on a failed dodge resolves without a Shadowing window',()=>{const {g,p,d,queue}=fixture([1,4,4,4,5],['Arm Bar','Shadowing']);g.step(9,6);select(g);assert.equal(g.pending.kind,'Arm Bar');g.decide('Add +1 to Armour');assert.equal(p.status,'knocked-out');assert.equal(d.x,11);assert.equal(queue.length,0);});
+
 test('exhibition turn changes reset Shadowing attempts for both teams',()=>{
  const g=new MatchGame(structuredClone(teams),{dice:()=>6});g.shadowingCounts={'0-0':3,'1-0':2};g.resetTeam(1);assert.deepEqual(g.shadowingCounts,{});
 });

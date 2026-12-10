@@ -1,5 +1,7 @@
 # Diving Tackle, Steady Footing and departure ordering
 
+Current rules: [November 2026 FAQ overrides](NOVEMBER-2026-FAQ.md) take precedence over older FFB comparisons below.
+
 Built on merged main `cc2653f` (PR #3), using the local FFB reference at
 `bf3f89d96b5143a8730910a841e7430791094492`. These skills were selected next
 because they extend the existing departure continuations, complete another

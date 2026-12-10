@@ -34,9 +34,7 @@ test('Mascot handles the entire Block pool and locks a failed request too',()=>{
   assert.equal(g.rerollBlock('Mascot'),true);assert.deepEqual(g.blockAction.dice,mascot===3?[1,2]:[6,5]);assert.equal(g.blockAction.poolLocked,true);assert.equal(g.rerollBlock('Mascot'),false);assert.equal(queue.length,0);}
 });
 
-test('Mascot cannot be spent during kickoff Charge or the opposing turn',()=>{
- const {g,p}=fixture();g.phase='charge';assert.deepEqual(g.rerollSources(p),[]);assert.equal(g.useRerollSource(p,'Mascot'),false);g.phase='play';g.active=1;assert.deepEqual(g.rerollSources(p),[]);assert.equal(g.mascots[0],1);
-});
+test('Mascot and team pools can be spent during Charge but not the opposing turn',()=>{const {g,p}=fixture([6]);g.phase='charge';assert.ok(g.rerollSources(p).includes('Mascot'));assert.ok(g.useRerollSource(p,'Mascot'));g.phase='play';g.active=1;assert.deepEqual(g.rerollSources(p),[]);assert.equal(g.mascots[0],0);});
 
 test('Mascot remains independent of Chef losses and is not renewed at halftime',()=>{
  const {g,p}=fixture([6,6,6],[{mascots:1},{masterChef:1}]);g.rerolls=[2,2];g.startHalfResources();assert.equal(g.mascots[0],1);assert.equal(g.rerolls[0],0);g.mascots[0]=0;g.half=2;g.startHalfResources=MatchGame.prototype.startHalfResources.bind(g);g.resourceChoices[1].masterChef=0;g.startHalfResources();assert.equal(g.mascots[0],0);assert.deepEqual(g.rerollSources(p),[]);
@@ -69,7 +67,7 @@ test('Mascot can retry active-team Regeneration without a Pro window',()=>{
 });
 
 test('Mascot is available for one chosen Multiple Block pool and cannot reroll it twice',()=>{
- const {g,p,queue}=fixture([1,1,4,6]);p.extraSkills=['Multiple Block'];p.profileOverride.st=5;
+ const {g,p,queue}=fixture([1,1,4,6]);p.extraSkills=['Multiple Block'];p.profileOverride.st=6;
  const [d,e]=g.players.filter(q=>q.team===1).slice(0,2);for(const [q,pos] of [[d,{x:11,y:7}],[e,{x:10,y:8}]])Object.assign(q,{...pos,status:'standing',profileOverride:{...g.profile(q),st:3,skills:[]}});
  assert.equal(g.multipleBlock(p.id,[d.id,e.id]),true);choose(g,'Mascot re-roll pool #'+e.number);assert.equal(g.mascots[0],0);assert.ok(!g.pending.options.some(o=>o.startsWith('Mascot')));assert.equal(g.multipleContext.pools[1].poolLocked,true);assert.equal(queue.length,0);
 });

@@ -6,7 +6,7 @@ function fixture(rolls=[],match=false){
  const g=match?new MatchGame(teams):new SkillGame(teams,{scenario:'teams'});
  g.dice=s=>{assert.ok(queue.length,'Unexpected D'+s);const n=queue.shift();assert.ok(n>=1&&n<=s);return n;};g.rerolls=[0,0];g.players.forEach(p=>Object.assign(p,{x:null,y:null,status:'reserve'}));
  const a=g.players[0],d=g.players[11],e=g.players[12];
- for(const p of [a,d,e]){p.profileOverride={...g.profile(p),st:p===a?5:3,skills:[],traits:'Lineman, Human'};p.status='standing';}
+ for(const p of [a,d,e]){p.profileOverride={...g.profile(p),st:p===a?6:3,skills:[],traits:'Lineman, Human'};p.status='standing';}
  a.extraSkills=['Multiple Block'];Object.assign(a,{x:10,y:7});Object.assign(d,{x:11,y:7});Object.assign(e,{x:10,y:8});g.ball={x:20,y:14,carrier:null};
  if(match){g.phase='play';g.active=0;g.turns=[1,0];}
  return {g,a,d,e,queue,start:()=>g.multipleBlock(a.id,[d.id,e.id])};
@@ -22,13 +22,13 @@ test('declaration previews pairs, Cancel spends no activation, and stale choices
  const {g,a}=fixture();assert.ok(g.chooseMultipleBlock(a));const q=g.pending;choose(g,'Cancel');assert.equal(a.used,false);assert.equal(q.resolve(q.options[0]),false);assert.equal(g.multipleContext,undefined);
 });
 test('both dice pools are rolled and selected before any push or injury',()=>{
- const {g,a,d,e,queue,start}=fixture([3,3]);start();assert.equal(queue.length,0);assert.equal(g.multipleContext.pools.length,2);assert.equal(g.multipleContext.pools[0].aStrength,3);assert.equal(g.multipleContext.pools[1].aStrength,3);die(g,d.number,'Push Back');assert.equal(d.x,11);assert.equal(g.pending.type,'custom');die(g,e.number,'Push Back');push(g);assert.equal(a.x,10);assert.equal(a.y,7);push(g);assert.equal(g.multipleContext,null);assert.equal(g.action,null);assert.equal(a.used,true);assert.equal(g.pending,null);
+ const {g,a,d,e,queue,start}=fixture([3,3]);start();assert.equal(queue.length,0);assert.equal(g.multipleContext.pools.length,2);assert.equal(g.multipleContext.pools[0].aStrength,4);assert.equal(g.multipleContext.pools[1].aStrength,4);die(g,d.number,'Push Back');assert.equal(d.x,11);assert.equal(g.pending.type,'custom');die(g,e.number,'Push Back');push(g);assert.equal(a.x,10);assert.equal(a.y,7);push(g);assert.equal(g.multipleContext,null);assert.equal(g.action,null);assert.equal(a.used,true);assert.equal(g.pending,null);
 });
-test('selected targets cannot assist one another, including Guard',()=>{
- const {g,a,d,e,start}=fixture([3,3]);e.extraSkills=['Guard'];d.extraSkills=['Guard'];start();for(const b of g.multipleContext.pools){assert.equal(b.assists.defensive,0);assert.equal(b.dStrength,3);}assert.equal(a.x,10);
+test('selected targets can assist one another, including Guard',()=>{
+ const {g,a,d,e,start}=fixture([3,3]);e.extraSkills=['Guard'];d.extraSkills=['Guard'];start();for(const b of g.multipleContext.pools){assert.equal(b.assists.defensive,1);assert.equal(b.dStrength,4);}assert.equal(a.x,10);
 });
 test('strength reduction has a floor of one and is before assists',()=>{
- const {g,a,d,e,start}=fixture([3,3,3,3]);a.profileOverride.st=1;d.profileOverride.st=e.profileOverride.st=2;start();for(const b of g.multipleContext.pools){assert.equal(b.aStrength,1);assert.equal(b.count,2);assert.equal(b.chooserTeam,1);}
+ const {g,a,d,e,start}=fixture([3,3,3,3,3,3]);a.profileOverride.st=1;d.profileOverride.st=e.profileOverride.st=2;start();for(const b of g.multipleContext.pools){assert.equal(b.aStrength,1);assert.equal(b.count,3);assert.equal(b.chooserTeam,1);}
 });
 test('defending coach selects uphill dice after the attacker declines re-rolls',()=>{
  const {g,a,d,e,start}=fixture([1,6,3,3,3,3]);a.profileOverride.st=3;start();assert.equal(g.pending.team,0);choose(g,'Let defender choose #'+d.number);choose(g,'Let defender choose #'+e.number);assert.equal(g.pending.team,1);die(g,d.number,'POW');die(g,e.number,'Push Back');assert.equal(g.pending.type,'pushChoice');
@@ -65,10 +65,10 @@ test('Pro changes only the chosen pool die and cannot be used again on the other
  const {g,a,d,e,start}=fixture([1,1,3,3]);a.extraSkills.push('Pro');start();choose(g,'Pro #'+d.number);assert.equal(g.pending.kind,'Multiple Block Pro die');choose(g,'Re-roll die 1');assert.equal(g.multipleContext.pools[0].dice[0],3);assert.ok(!g.pending.options.includes('Pro #'+e.number));assert.equal(g.multipleContext.pools[1].dice[0],1);
 });
 test('Dauntless uses reduced attacker strength separately against each defender',()=>{
- const {g,a,start}=fixture([4,1,3,3,3]);a.profileOverride.st=4;a.extraSkills.push('Dauntless');start();assert.equal(g.multipleContext.pools[0].aStrength,3);assert.equal(g.multipleContext.pools[1].aStrength,2);
+ const {g,a,start}=fixture([4,1,3,3,3,3,3]);a.profileOverride.st=4;a.extraSkills.push('Dauntless');start();assert.equal(g.multipleContext.pools[0].aStrength,3);assert.equal(g.multipleContext.pools[1].aStrength,2);
 });
 test('one failed Foul Appearance removes only that attack and retains the strength penalty',()=>{
- const {g,a,d,e,start}=fixture([1,3,3]);d.extraSkills=['Foul Appearance'];start();assert.equal(g.multipleContext.pools.length,1);assert.equal(g.multipleContext.pools[0].target,e);assert.equal(g.multipleContext.pools[0].aStrength,3);choose(g,'Let defender choose #'+e.number);die(g,e.number,'Push Back');push(g);assert.equal(a.used,true);assert.equal(g.active,0);
+ const {g,a,d,e,start}=fixture([1,3,3]);d.extraSkills=['Foul Appearance'];start();assert.equal(g.multipleContext.pools.length,1);assert.equal(g.multipleContext.pools[0].target,e);assert.equal(g.multipleContext.pools[0].aStrength,4);die(g,e.number,'Push Back');push(g);assert.equal(a.used,true);assert.equal(g.active,0);
 });
 test('all failed Foul Appearance attacks end the activation without turnover or dice pools',()=>{
  const {g,a,d,e,start}=fixture([1,1]);d.extraSkills=e.extraSkills=['Foul Appearance'];start();assert.equal(g.pending,null);assert.equal(g.multipleContext,null);assert.equal(g.active,0);assert.equal(a.used,true);assert.equal(g.scoreDeferrals,0);
@@ -104,7 +104,7 @@ test('initial Foul Appearance rolls for both defenders precede re-roll choices',
  const {g,d,e,queue,start}=fixture([1,1,6,3,3]);d.extraSkills=e.extraSkills=['Foul Appearance'];g.rerolls[0]=1;start();assert.equal(queue.length,3);assert.match(g.pending.kind,/#1, #2/);choose(g,'Team re-roll vs #'+d.number);assert.equal(g.multipleContext.pools.length,1);assert.equal(g.multipleContext.pools[0].target,d);
 });
 test('initial Dauntless rolls for both targets precede the selected re-roll',()=>{
- const {g,a,d,e,queue,start}=fixture([1,1,6,3,3,3]);a.profileOverride.st=4;a.extraSkills.push('Dauntless');g.rerolls[0]=1;start();assert.equal(queue.length,4);choose(g,'Team re-roll vs #'+d.number);assert.equal(g.multipleContext.pools[0].aStrength,3);assert.equal(g.multipleContext.pools[1].aStrength,2);
+ const {g,a,d,e,queue,start}=fixture([1,1,6,3,3,3,3,3]);a.profileOverride.st=4;a.extraSkills.push('Dauntless');g.rerolls[0]=1;start();assert.equal(queue.length,6);choose(g,'Team re-roll vs #'+d.number);assert.equal(g.multipleContext.pools[0].aStrength,3);assert.equal(g.multipleContext.pools[1].aStrength,2);
 });
 test('all initial Regeneration dice in the team group precede any retry decision',()=>{
  const {g,a,d,e,queue,start}=fixture([1,1,6,6,6,6,16,1,6,6,6,6,16,1,1,1,4]);a.extraSkills.push('Regeneration');g.rerolls[0]=1;start();die(g,d.number,'Player Down');die(g,e.number,'Player Down');assert.equal(queue.length,1);assert.match(g.pending.kind,/Regeneration/);choose(g,g.pending.options[0]);choose(g,'Accept Regeneration failure');choose(g,'Team re-roll Regeneration');assert.equal(a.status,'casualty');assert.equal(a.casualty.result,'Dead');assert.equal(g.rerolls[0],0);assert.equal(queue.length,0);
